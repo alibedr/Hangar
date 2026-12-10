@@ -22,6 +22,7 @@ push; one failing test stops the build (no package, no release).
 | `CatalogTests.cs` | `apps.json` fields incl. Turkish text; defaults (`maksPencere` 1, kind from `adres`); invalid entries skipped with numbered warnings; ids from names and de-duplication; relative paths, environment variables, quotes; broken / empty JSON; BOM; embedded example parses without warnings; monograms (G2); `klasor` + `exe` → local exe path, relative folders, invalid `exe` rejected; local copy written, used when the main list is unreachable or broken, error when neither exists (G5) |
 | `InstallerTests.cs` | Real temporary folders: whole folder copied (sub-folders, empty folder, byte-identical), progress ends at 100 and never goes back, reinstall replaces the copy, cancel keeps the old copy and leaves no temp folder, missing source / exe, leftover temp folders cleaned, uninstall keeps the shared folder, shortcut file names, Turkish copy errors (G5) |
 | `FilterTests.cs` | Tümü / Yüklü / Açık; search independent of Turkish letters and case, in name and description; ASCII folding and slugs (G4.2) |
+| `MetaTests.cs` | Version formatting; version and icon read from real exes (`Hangar.exe`, `notepad.exe`), icon-less exe, UNC path via `\\localhost\C$`, icon of a not-installed app from the share and from the disk cache when the share is gone (G4.7, G4.8) |
 | `SettingsTests.cs` | Settings round trip and overwrite, defaults on broken file, normalisation; Turkish start errors; log rotation; version format for CI |
 
 ## Rules

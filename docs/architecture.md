@@ -66,6 +66,12 @@ process keeps running) has no visible main window: it is shown as "arka planda" 
 `WindowsProcessHost.HiddenMainWindow` looks for its hidden top-level window (no owner, has a title and `WS_CAPTION`) and
 shows it again (G3.7).
 
+Icons and versions (G4.7, G4.8): cards are built with the cached icon (`AppIcons.Cached`: memory or
+`%LOCALAPPDATA%\Hangar\simgeler\<kimlik>.png`), then `MainForm.LoadMetaAsync` reads every app's icon
+(`PrivateExtractIcons`, works on UNC paths) and version (`FileVersionInfo`) on a background task — local exe first, the
+share's exe if not installed — and sets them on the cards. Long descriptions scroll with the mouse wheel
+(`AppCard.HandleWheel`, routed by `MainForm.PreFilterMessage`).
+
 All questions and information windows use `ThemedDialog` (themed, safe default), and every form calls
 `Theme.ApplyTitleBar` so the Windows title bar follows the theme (G4.6).
 

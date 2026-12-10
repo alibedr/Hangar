@@ -55,6 +55,7 @@
     <Compile Include="Icons.cs" />
     <Compile Include="Controls.cs" />
     <Compile Include="AppCard.cs" />
+    <Compile Include="AppMeta.cs" />
     <Compile Include="RunningPanel.cs" />
     <Compile Include="ThemedDialog.cs">
       <SubType>Form</SubType>

@@ -15,7 +15,8 @@ application source files sit in the repository root (single namespace `Hangar`),
 | `ErrorText.cs` | `ErrorText` (Turkish messages, `hatalar.log`), `ActivityLog` (`islemler.log`) |
 | `Theme.cs`, `Icons.cs` | Colours (dark / light, same as Şalter), fonts, drawing helpers, line icons |
 | `Controls.cs` | `FlatButton`, `SegmentFilter`, `Toast`, `SearchBox`, `ThemedMenuRenderer` |
-| `AppCard.cs` | Application card, `AppIcons` (icon loading, monogram tint) |
+| `AppCard.cs` | Application card (scrollable description, icon, version) |
+| `AppMeta.cs` | `AppIcons` (icon from exe incl. UNC paths, disk cache, monogram tint), `AppVersions` (exe version) |
 | `RunningPanel.cs` | "Açık uygulamalar" panel |
 | `MainForm.cs` | Main window |
 | `apps.ornek.json` | Example list, embedded as `Hangar.apps.ornek.json` |

@@ -8,8 +8,10 @@ Uygulamalar Hangar'ın içinde çalışmaz; Hangar onları kendi pencerelerinde 
 ## Ana ekran
 
 - **Üst çubuk:** Hangar logosu, arama kutusu, tema düğmesi (☀ / ☾) ve menü (⋯).
-- **Uygulamalar:** Her uygulama bir kart. Kartta simge, ad, tür (Masaüstü / Web), uygulamanın ne işe yaradığı ve durum
-  rozeti (**Yüklü değil**, **Yükleniyor**, **Kapalı**, **Açık** ya da **Tarayıcıda**) bulunur.
+- **Uygulamalar:** Her uygulama bir kart. Kartta exe'nin kendi simgesi, ad, tür (Masaüstü / Web) ve sürüm (ör. v1.13),
+  uygulamanın ne işe yaradığı ve durum rozeti (**Yüklü değil**, **Yükleniyor**, **Kapalı**, **Açık** ya da **Tarayıcıda**)
+  bulunur. Açıklama karta sığmıyorsa üzerine gelip fare tekerleğiyle kaydırabilirsiniz. Sürüm, uygulama yüklüyse
+  bilgisayarınızdaki kopyanın, değilse ortak klasördekinin sürümüdür.
 - **Tümü / Yüklü / Açık:** Tümü ortak klasördeki bütün uygulamaları, Yüklü bu bilgisayara aldıklarınızı, Açık şu an
   çalışanları gösterir.
 - **Açık uygulamalar (sağda):** Şu an çalışan uygulamalar, ne zamandan beri açık oldukları ve Hangar dışında açıldılarsa

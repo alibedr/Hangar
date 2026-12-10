@@ -15,7 +15,7 @@ namespace Hangar
     /// Ana pencere (G4): üst çubuk (logo, arama, tema, menü), uygulama kartları, sağda açık uygulamalar, altta durum satırı.
     /// Arayüzde iş mantığı yoktur: açma / öne getirme AppLauncher'da, liste okuma AppCatalogStore'da, süzme AppFilter'da.
     /// </summary>
-    public sealed class MainForm : Form
+    public sealed class MainForm : Form, IMessageFilter
     {
         /// <summary>Açık uygulamaların yoklanma aralığı (ms).</summary>
         internal const int PollIntervalMs = 2000;
@@ -52,6 +52,8 @@ namespace Hangar
         private IList<AppState> _states = new List<AppState>();
         private AppCard _menuCard;
         private bool _loading;
+        /// <summary>Simge / sürüm yüklemesinin kuşağı: liste yenilenince eski yükleme sonuçları atılır.</summary>
+        private volatile int _metaGeneration;
         /// <summary>Süren yüklemeler: uygulama kimliği → iptal anahtarı.</summary>
         private readonly Dictionary<string, CancellationTokenSource> _installs = new Dictionary<string, CancellationTokenSource>();
 
@@ -160,6 +162,7 @@ namespace Hangar
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            Application.AddMessageFilter(this);
             Theme.ApplyTitleBar(this);   // en üstteki pencere çerçevesi de temaya uysun (G4.6)
         }
 
@@ -188,6 +191,7 @@ namespace Hangar
             if (disposing)
             {
                 Theme.Changed -= OnThemeChanged;
+                Application.RemoveMessageFilter(this);
                 _poll.Dispose();
                 _menu.Dispose();
                 _cardMenu.Dispose();
@@ -293,7 +297,7 @@ namespace Hangar
             _cards.Controls.Remove(_empty);
             foreach (AppEntry app in _apps)
             {
-                var card = new AppCard(app, AppIcons.Load(app));
+                var card = new AppCard(app, AppIcons.Cached(app));
                 card.ActivateRequested += (s, e) => OnCardAction((AppCard)s);
                 card.ContextMenuStrip = _cardMenu;
                 _tips.SetToolTip(card, app.Kind == AppKind.Web ? app.Url : app.Path);
@@ -302,7 +306,67 @@ namespace Hangar
             }
             _cards.Controls.Add(_empty);
             _cards.ResumeLayout(true);
+            LoadMetaAsync(_apps, true);
         }
+
+        /// <summary>
+        /// Simgeleri ve sürümleri arka planda exe'lerden okur (yüklü değilse ortak klasördeki exe'den; G4.7, G4.8) ve her
+        /// uygulama bitince kartına koyar. Ağ yavaşsa arayüz beklemez.
+        /// </summary>
+        private void LoadMetaAsync(IList<AppEntry> apps, bool wholeList)
+        {
+            // Bütün liste yeniden yüklenirken önceki yükleme bırakılır; tek uygulamanınki (yükleme sonrası) süreni bozmaz
+            int gen = wholeList ? ++_metaGeneration : _metaGeneration;
+            List<AppEntry> list = apps.ToList();
+            Task.Run(() =>
+            {
+                foreach (AppEntry app in list)
+                {
+                    if (gen != _metaGeneration) return;
+                    Image icon = AppIcons.LoadFull(app);
+                    string version = AppVersions.ForApp(app);
+                    AppEntry a = app;
+                    try
+                    {
+                        if (IsDisposed || !IsHandleCreated) return;
+                        BeginInvoke((Action)(() =>
+                        {
+                            if (gen != _metaGeneration) return;
+                            AppCard card;
+                            if (_cardById.TryGetValue(a.Id, out card) && card.App == a)
+                            {
+                                if (icon != null) card.AppIcon = icon;
+                                card.VersionText = version;
+                            }
+                            _running.Invalidate(true);
+                        }));
+                    }
+                    catch (InvalidOperationException) { return; }   // pencere kapandı
+                }
+            });
+        }
+
+        /// <summary>
+        /// Fare tekerleği bir kartın açıklamasının üzerindeyse ve açıklama sığmıyorsa onu kaydırır (G4.9); değilse ileti
+        /// olağan yoluna gider (uygulama listesi kayar). Tekerlek iletisi Windows'ta odaktaki denetime gittiği için
+        /// imlecin altındaki kart burada bulunur.
+        /// </summary>
+        public bool PreFilterMessage(ref Message m)
+        {
+            const int WM_MOUSEWHEEL = 0x020A;
+            if (m.Msg != WM_MOUSEWHEEL) return false;
+            long lp = m.LParam.ToInt64();
+            var screen = new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
+            int delta = (short)((m.WParam.ToInt64() >> 16) & 0xFFFF);
+            Control c = Control.FromChildHandle(WindowFromPoint(screen));
+            while (c != null && !(c is AppCard)) c = c.Parent;
+            var card = c as AppCard;
+            if (card == null || card.FindForm() != this) return false;
+            return card.HandleWheel(delta, card.PointToClient(screen));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr WindowFromPoint(Point point);
 
         private void UpdateBanner()
         {
@@ -365,7 +429,7 @@ namespace Hangar
                 int n = s.Instances.Count;
                 for (int i = 0; i < n; i++)
                 {
-                    items.Add(new RunningItem { App = s.App, Instance = s.Instances[i], Icon = AppIcons.Load(s.App), Number = n > 1 ? n - i : 0 });
+                    items.Add(new RunningItem { App = s.App, Instance = s.Instances[i], Icon = AppIcons.Peek(s.App), Number = n > 1 ? n - i : 0 });
                 }
             }
             _running.SetItems(items);
@@ -440,6 +504,7 @@ namespace Hangar
             if (IsDisposed) return;
             _toast.ShowMessage(r.Message, !r.Ok && !r.Cancelled);
             RefreshState();
+            if (r.Ok) LoadMetaAsync(new[] { app }, false);   // yerel exe'nin sürümü ve simgesi
         }
 
         private void Uninstall(AppEntry app)
