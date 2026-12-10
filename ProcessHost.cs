@@ -11,22 +11,33 @@ namespace Hangar
     public sealed class ProcessInfo
     {
         public int Id;
-        /// <summary>Sürecin başlama zamanı (yerel saat); okunamadıysa DateTime.MinValue.</summary>
+        /// <summary>Süreç adı (exe adı, uzantısız).</summary>
+        public string Name;
+        /// <summary>Exe'nin tam yolu; okunamadıysa (korumalı süreç) null.</summary>
+        public string ImagePath;
+        /// <summary>Sürecin başlama zamanı (yerel saat); okunamadıysa DateTime.MinValue. FillDetails doldurur.</summary>
         public DateTime StartTime;
+        /// <summary>Görünür bir ana penceresi var mı? FillDetails doldurur.</summary>
+        public bool HasWindow;
 
         public ProcessInfo() { }
         public ProcessInfo(int id, DateTime startTime) { Id = id; StartTime = startTime; }
     }
 
     /// <summary>
-    /// İşletim sistemiyle ilgili işlemler (süreç bulma, başlatma, öne getirme, kapatma, tarayıcı açma). Uygulama mantığı
+    /// İşletim sistemiyle ilgili işlemler (süreç listesi, başlatma, öne getirme, kapatma, tarayıcı açma). Uygulama mantığı
     /// (AppLauncher) yalnız bu arayüzü kullanır; testlerde sahtesi (FakeProcessHost) konur. Vision'daki ITransferHost gibi.
     /// </summary>
     public interface IProcessHost
     {
         bool FileExists(string path);
-        /// <summary>Exe'si tam olarak bu yolda olan çalışan süreçler (Hangar dışından açılanlar dahil).</summary>
-        IList<ProcessInfo> FindByPath(string exePath);
+        /// <summary>
+        /// Çalışan tüm süreçler: kimlik, ad ve exe yolu (G3.6). Pahalı ayrıntılar (başlama zamanı, pencere) burada
+        /// doldurulmaz; yalnız bir uygulamaya ait çıkan süreçler için FillDetails çağrılır.
+        /// </summary>
+        IList<ProcessInfo> ListProcesses();
+        /// <summary>Sürecin başlama zamanını ve ana penceresi olup olmadığını doldurur.</summary>
+        void FillDetails(ProcessInfo process);
         /// <summary>Uygulamayı başlatır; başlatılamazsa hata fırlatır (Win32Exception vb.).</summary>
         ProcessInfo Start(string path, string arguments, string workingDirectory);
         /// <summary>Sürecin ana penceresini (simge durumundaysa geri açarak) öne getirir. Pencere yoksa false.</summary>
@@ -45,31 +56,41 @@ namespace Hangar
             return !string.IsNullOrEmpty(path) && File.Exists(path);
         }
 
-        public IList<ProcessInfo> FindByPath(string exePath)
+        public IList<ProcessInfo> ListProcesses()
         {
             var list = new List<ProcessInfo>();
-            if (string.IsNullOrEmpty(exePath)) return list;
-            string name = Path.GetFileNameWithoutExtension(exePath);
             Process[] procs;
-            try { procs = Process.GetProcessesByName(name); }
-            catch (Exception ex) { ErrorText.LogTechnical("süreç listesi alınamadı (" + name + ")", ex); return list; }
+            try { procs = Process.GetProcesses(); }
+            catch (Exception ex) { ErrorText.LogTechnical("süreç listesi alınamadı", ex); return list; }
+            int self = SelfId;
             foreach (Process p in procs)
             {
                 try
                 {
-                    // Aynı adlı başka bir exe (ör. başka klasördeki eski sürüm) sayılmasın: tam yol karşılaştırılır.
-                    // Yol okunamazsa (korumalı süreç) adın eşleşmesi yeterli sayılır.
-                    string full = QueryImagePath(p.Id);
-                    if (full != null && !SamePath(full, exePath)) continue;
-                    DateTime start = DateTime.MinValue;
-                    try { start = p.StartTime; } catch { }
-                    list.Add(new ProcessInfo(p.Id, start));
+                    if (p.Id == 0 || p.Id == 4 || p.Id == self) continue;   // boşta, sistem, Hangar'ın kendisi
+                    list.Add(new ProcessInfo { Id = p.Id, Name = p.ProcessName, ImagePath = QueryImagePath(p.Id) });
                 }
                 catch { }
                 finally { p.Dispose(); }
             }
             return list;
         }
+
+        public void FillDetails(ProcessInfo info)
+        {
+            try
+            {
+                using (Process p = Process.GetProcessById(info.Id))
+                {
+                    try { info.StartTime = p.StartTime; } catch { info.StartTime = DateTime.MinValue; }
+                    try { info.HasWindow = p.MainWindowHandle != IntPtr.Zero; } catch { info.HasWindow = false; }
+                }
+            }
+            catch (ArgumentException) { }            // süreç bu arada kapanmış
+            catch (InvalidOperationException) { }
+        }
+
+        private static readonly int SelfId = Process.GetCurrentProcess().Id;
 
         public ProcessInfo Start(string path, string arguments, string workingDirectory)
         {

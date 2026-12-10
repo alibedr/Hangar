@@ -159,6 +159,17 @@ namespace HangarTests
         }
 
         [Test]
+        public void Liste_SurecAdlariOkunur()
+        {
+            CatalogLoadResult r = AppCatalogStore.Parse(@"{""uygulamalar"":[{""ad"":""Py"",""klasor"":""P"",""exe"":""baslat.exe"",""surecAdlari"":[""pythonw.exe"","" "",""PyMain""]}]}", Base, Root);
+            AppEntry a = r.Apps.Single();
+            Check.Equal(2, a.ProcessNames.Count, "boş ad atılır");
+            Check.Equal("pythonw", a.ProcessNames[0], ".exe uzantısı atılır");
+            Check.Equal("PyMain", a.ProcessNames[1], "ikinci ad");
+            Check.Equal(0, AppCatalogStore.Parse(@"{""uygulamalar"":[{""ad"":""V"",""yol"":""C:\\V.exe""}]}", Base, Root).Apps[0].ProcessNames.Count, "verilmezse boş liste");
+        }
+
+        [Test]
         public void Klasor_GoreliKlasorAnaListeyeGoreCozulur()
         {
             CatalogLoadResult r = AppCatalogStore.Parse(@"{""uygulamalar"":[{""ad"":""Şalter"",""klasor"":""Uygulamalar\\Salter"",""exe"":""Salter.exe""}]}", Base, Root);

@@ -83,6 +83,7 @@ değişirse `ayarlar.xml`'deki `CatalogPath` düzenlenir.
 | `simge` | Hayır | png / jpg / ico dosyası; verilmezse yüklü exe'nin kendi simgesi |
 | `roller` | Hayır | Uygulamayı görecek roller. **Şimdilik yalnız kaydedilir**; yetkilendirme sonraki sürümde |
 | `maksPencere` | Hayır | Aynı anda en fazla kaç pencere; varsayılan **1** |
+| `surecAdlari` | Hayır | Uygulama açıldığında görünen süreç adları, ör. `["pythonw"]`. Yalnız exe başka bir programı (klasör dışında) açıp kapanıyorsa ya da uygulama bir yorumlayıcıyla çalışıyorsa gerekir; Hangar bulamadığında `logs\islemler.log`'a hangi süreçlerin açıldığını yazar |
 
 Hatalı kayıtlar atlanır, Hangar üstte sarı bir uyarı gösterir (tıklayınca ayrıntı). Örnek liste: `apps.ornek.json`.
 

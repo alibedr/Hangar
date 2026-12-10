@@ -76,6 +76,24 @@ namespace Hangar
         private readonly object _lock = new object();
         /// <summary>Hangar'ın başlattığı süreçler: süreç kimliği → uygulama kimliği.</summary>
         private readonly Dictionary<int, string> _startedByHangar = new Dictionary<int, string>();
+        /// <summary>Uygulamanın Hangar'dan son başlatıldığı an (sürecin başlama saati, işletim sisteminin saatiyle).</summary>
+        private readonly Dictionary<string, DateTime> _launchTimes = new Dictionary<string, DateTime>();
+        /// <summary>Başlatıldıktan sonra bulunup bulunmadığı denetlenecek uygulamalar (G3.6 teşhis).</summary>
+        private readonly Dictionary<string, PendingCheck> _pending = new Dictionary<string, PendingCheck>();
+
+        /// <summary>
+        /// Başlatıcı exe kapanıp asıl programı açtığında yeni süreç bu süre içinde başladıysa "Hangar açtı" sayılır.
+        /// </summary>
+        internal static readonly TimeSpan LaunchWindow = TimeSpan.FromSeconds(30);
+        /// <summary>Başlatmadan bu kadar sonra uygulama hâlâ bulunamıyorsa islemler.log'a teşhis yazılır.</summary>
+        internal static TimeSpan DiagnoseAfter = TimeSpan.FromSeconds(8);
+
+        private sealed class PendingCheck
+        {
+            public AppEntry App;
+            public DateTime Launch;
+            public DateTime RegisteredUtc;
+        }
 
         public AppLauncher(IProcessHost host)
         {
@@ -95,12 +113,12 @@ namespace Hangar
             IList<RunningInstance> running = FindInstances(app);
             if (running.Count > 0)
             {
-                // En son açılan pencere öne getirilir
-                RunningInstance target = running[0];
-                if (_host.BringToFront(target.ProcessId))
-                    return Log(app, new LaunchResult(LaunchOutcome.BroughtToFront, app.Name + " zaten açık, öne getirildi", target.ProcessId));
+                // En son açılan pencere öne getirilir; olmazsa sıradaki denenir
+                foreach (RunningInstance target in running)
+                    if (_host.BringToFront(target.ProcessId))
+                        return Log(app, new LaunchResult(LaunchOutcome.BroughtToFront, app.Name + " zaten açık, öne getirildi", target.ProcessId));
                 return Log(app, new LaunchResult(LaunchOutcome.NoWindow,
-                    app.Name + " çalışıyor ama penceresi bulunamadı (simge durumunda ya da bildirim alanında olabilir)", target.ProcessId));
+                    app.Name + " çalışıyor ama penceresi bulunamadı (simge durumunda ya da bildirim alanında olabilir)", running[0].ProcessId));
             }
             return StartProcess(app);
         }
@@ -148,36 +166,164 @@ namespace Hangar
             return Log(app, new LaunchResult(LaunchOutcome.NoWindow, app.Name + " penceresi bulunamadı; kapatılamadı", processId));
         }
 
-        /// <summary>Uygulamanın çalışan kopyaları, en son açılan önce.</summary>
+        /// <summary>Uygulamanın çalışan kopyaları (pencereleri), en son açılan önce.</summary>
         public IList<RunningInstance> FindInstances(AppEntry app)
         {
             if (app.Kind != AppKind.Desktop || string.IsNullOrEmpty(app.Path)) return new RunningInstance[0];
-            IList<ProcessInfo> procs;
-            try { procs = _host.FindByPath(app.Path); }
-            catch (Exception ex) { ErrorText.LogTechnical("süreçler bulunamadı (" + app.Name + ")", ex); return new RunningInstance[0]; }
-            lock (_lock)
-            {
-                // Bu uygulamanın kapanmış süreçleri unutulur (Windows aynı kimliği sonra başka sürece verebilir)
-                var alive = new HashSet<int>(procs.Select(p => p.Id));
-                var gone = _startedByHangar.Where(kv => kv.Value == app.Id && !alive.Contains(kv.Key)).Select(kv => kv.Key).ToList();
-                foreach (int id in gone) _startedByHangar.Remove(id);
-                return procs
-                    .OrderByDescending(p => p.StartTime).ThenByDescending(p => p.Id)
-                    .Select(p => new RunningInstance { ProcessId = p.Id, StartTime = p.StartTime, FromHangar = _startedByHangar.ContainsKey(p.Id) })
-                    .ToList();
-            }
+            return FromList(app, ListAll());
         }
 
-        /// <summary>Tüm uygulamaların anlık durumu (arayüz her yenilemede bunu çizer).</summary>
+        /// <summary>Tüm uygulamaların anlık durumu (arayüz her yenilemede bunu çizer). Süreç listesi bir kez alınır.</summary>
         public IList<AppState> Snapshot(IList<AppEntry> apps)
         {
+            IList<ProcessInfo> all = null;
             var list = new List<AppState>(apps.Count);
             foreach (AppEntry a in apps)
             {
                 bool installed = a.Kind != AppKind.Desktop || !a.IsManaged || _host.FileExists(a.Path);
-                list.Add(new AppState { App = a, Installed = installed, Instances = installed ? FindInstances(a) : new RunningInstance[0] });
+                IList<RunningInstance> inst = new RunningInstance[0];
+                if (installed && a.Kind == AppKind.Desktop && !string.IsNullOrEmpty(a.Path))
+                {
+                    if (all == null) all = ListAll();
+                    inst = FromList(a, all);
+                }
+                list.Add(new AppState { App = a, Installed = installed, Instances = inst });
             }
             return list;
+        }
+
+        private IList<ProcessInfo> ListAll()
+        {
+            try { return _host.ListProcesses(); }
+            catch (Exception ex) { ErrorText.LogTechnical("süreç listesi alınamadı", ex); return new ProcessInfo[0]; }
+        }
+
+        /// <summary>
+        /// Sürecin bu uygulamaya ait olup olmadığı (G3.6):
+        /// ortak klasörden yüklenen uygulamada exe'si uygulamanın yerel klasöründe olan her süreç (başlatıcı exe kapanıp
+        /// klasördeki başka bir exe'yi açıyorsa da bulunur); doğrudan yol verilende tam yol; exe yolu okunamayan süreçte
+        /// exe adı; ayrıca apps.json'daki "surecAdlari" (yorumlayıcıyla çalışan uygulamalar için).
+        /// </summary>
+        internal static bool Belongs(AppEntry app, ProcessInfo p)
+        {
+            if (app.Kind != AppKind.Desktop || p == null) return false;
+            if (p.ImagePath != null)
+            {
+                if (app.IsManaged && !string.IsNullOrEmpty(app.InstallFolder) && InFolder(p.ImagePath, app.InstallFolder)) return true;
+                if (SamePath(p.ImagePath, app.Path)) return true;
+            }
+            else if (!string.IsNullOrEmpty(app.Path) && NameIs(p.Name, System.IO.Path.GetFileNameWithoutExtension(app.Path)))
+                return true;
+            if (app.ProcessNames != null)
+                foreach (string n in app.ProcessNames) if (NameIs(p.Name, n)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Eşleşen süreçlerden kullanıcıya görünenler: ana penceresi olanlar (her biri bir pencere sayılır). Hiçbirinin
+        /// penceresi yoksa (açılıyor, tepside) uygulama yine açık sayılır ama tek kayıt gösterilir — penceresiz yardımcı
+        /// süreçler (ör. QtWebEngineProcess) pencere sayısını ve maksPencere sınırını şişirmesin.
+        /// </summary>
+        private IList<RunningInstance> FromList(AppEntry app, IList<ProcessInfo> all)
+        {
+            var matched = all.Where(p => Belongs(app, p)).Select(Copy).ToList();
+            foreach (ProcessInfo p in matched)
+            {
+                try { _host.FillDetails(p); }
+                catch (Exception ex) { ErrorText.LogTechnical("süreç ayrıntısı alınamadı (" + p.Id + ")", ex); }
+            }
+            List<ProcessInfo> shown = matched.Where(p => p.HasWindow).ToList();
+            if (shown.Count == 0 && matched.Count > 0)
+            {
+                ProcessInfo main = matched.Where(p => p.ImagePath != null && SamePath(p.ImagePath, app.Path))
+                                          .OrderByDescending(p => p.StartTime).FirstOrDefault()
+                                   ?? matched.OrderByDescending(p => p.StartTime).First();
+                shown.Add(main);
+            }
+            lock (_lock)
+            {
+                // Bu uygulamanın kapanmış süreçleri unutulur (Windows aynı kimliği sonra başka sürece verebilir)
+                var alive = new HashSet<int>(matched.Select(p => p.Id));
+                var gone = _startedByHangar.Where(kv => kv.Value == app.Id && !alive.Contains(kv.Key)).Select(kv => kv.Key).ToList();
+                foreach (int id in gone) _startedByHangar.Remove(id);
+                DateTime launch;
+                bool hasLaunch = _launchTimes.TryGetValue(app.Id, out launch);
+                return shown
+                    .OrderByDescending(p => p.StartTime).ThenByDescending(p => p.Id)
+                    .Select(p => new RunningInstance
+                    {
+                        ProcessId = p.Id,
+                        StartTime = p.StartTime,
+                        FromHangar = _startedByHangar.ContainsKey(p.Id) ||
+                                     (hasLaunch && p.StartTime >= launch.AddSeconds(-1) && p.StartTime <= launch + LaunchWindow),
+                    })
+                    .ToList();
+            }
+        }
+
+        /// <summary>
+        /// Hangar'ın başlattığı ama DiagnoseAfter süresi geçtiği hâlde bulunamayan uygulamalar için islemler.log'a teşhis
+        /// yazar: başlatmadan sonra açılan süreçlerin adı ve yolu. Böylece "açıldı ama Hangar görmüyor" durumunda hangi
+        /// sürecin "surecAdlari"na yazılacağı görülür. Arayüz her yenilemede çağırır. Yazılan teşhisleri döner.
+        /// </summary>
+        public IList<string> CheckPendingLaunches(DateTime utcNow)
+        {
+            var due = new List<PendingCheck>();
+            lock (_lock)
+            {
+                foreach (PendingCheck c in _pending.Values.ToList())
+                    if (utcNow - c.RegisteredUtc >= DiagnoseAfter) { due.Add(c); _pending.Remove(c.App.Id); }
+            }
+            var written = new List<string>();
+            foreach (PendingCheck c in due)
+            {
+                if (FindInstances(c.App).Count > 0) continue;
+                var fresh = new List<string>();
+                foreach (ProcessInfo p in ListAll())
+                {
+                    ProcessInfo q = Copy(p);
+                    try { _host.FillDetails(q); } catch { continue; }
+                    if (q.StartTime >= c.Launch.AddSeconds(-2))
+                        fresh.Add(q.Name + " (" + (q.ImagePath ?? "yol okunamadı") + ")");
+                }
+                string text = "başlatıldı ama çalışan süreci bulunamadı (exe başka bir programı açıp kapanmış olabilir). " +
+                              "Başlatmadan sonra açılan süreçler: " + (fresh.Count == 0 ? "yok" : string.Join("; ", fresh.Take(20))) +
+                              ". Uygulamanın süreci bunlardan biriyse apps.json'da \"surecAdlari\" alanına yazın.";
+                ActivityLog.Write(c.App.Name, text);
+                written.Add(c.App.Name + ": " + text);
+            }
+            return written;
+        }
+
+        private static ProcessInfo Copy(ProcessInfo p)
+        {
+            return new ProcessInfo { Id = p.Id, Name = p.Name, ImagePath = p.ImagePath, StartTime = p.StartTime, HasWindow = p.HasWindow };
+        }
+
+        internal static bool SamePath(string a, string b)
+        {
+            if (a == null || b == null) return false;
+            return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool InFolder(string path, string folder)
+        {
+            string f = Normalize(folder);
+            return f.Length > 0 && Normalize(path).StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string Normalize(string p)
+        {
+            string v = p.Trim().Replace('/', '\\');
+            try { v = System.IO.Path.GetFullPath(v); } catch { }
+            return v.TrimEnd('\\');
+        }
+
+        private static bool NameIs(string processName, string wanted)
+        {
+            if (string.IsNullOrEmpty(processName) || string.IsNullOrEmpty(wanted)) return false;
+            if (wanted.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) wanted = wanted.Substring(0, wanted.Length - 4);
+            return string.Equals(processName, wanted, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Bu süreci Hangar mı başlattı?</summary>
@@ -191,7 +337,13 @@ namespace Hangar
             try
             {
                 ProcessInfo p = _host.Start(app.Path, app.Arguments, app.WorkingDirectory);
-                if (p != null && p.Id != 0) lock (_lock) _startedByHangar[p.Id] = app.Id;
+                lock (_lock)
+                {
+                    if (p != null && p.Id != 0) _startedByHangar[p.Id] = app.Id;
+                    DateTime launch = p != null && p.StartTime != DateTime.MinValue ? p.StartTime : DateTime.Now;
+                    _launchTimes[app.Id] = launch;
+                    _pending[app.Id] = new PendingCheck { App = app, Launch = launch, RegisteredUtc = DateTime.UtcNow };
+                }
                 return Log(app, new LaunchResult(LaunchOutcome.Started, app.Name + " açılıyor…", p != null ? p.Id : 0));
             }
             catch (Exception ex)

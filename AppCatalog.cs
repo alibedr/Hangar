@@ -216,6 +216,16 @@ namespace Hangar
                 if (j.Roles != null)
                     foreach (string r in j.Roles) { string t = Trim(r); if (t != null) roles.Add(t); }
 
+                var procNames = new List<string>();
+                if (j.ProcessNames != null)
+                    foreach (string pn in j.ProcessNames)
+                    {
+                        string t = Trim(pn);
+                        if (t == null) continue;
+                        if (t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) t = t.Substring(0, t.Length - 4);
+                        procNames.Add(t);
+                    }
+
                 var entry = new AppEntry
                 {
                     Id = unique,
@@ -226,6 +236,7 @@ namespace Hangar
                     Url = kind == AppKind.Web ? url : null,
                     IconPath = Trim(j.Icon) != null ? ResolveFile(Trim(j.Icon), baseFolder) : null,
                     Roles = roles.AsReadOnly(),
+                    ProcessNames = procNames.AsReadOnly(),
                     MaxInstances = max,
                 };
                 if (kind == AppKind.Desktop && folder != null)

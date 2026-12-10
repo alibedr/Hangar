@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using Hangar;
@@ -227,6 +228,116 @@ namespace HangarTests
             Check.Equal(LaunchOutcome.Started, r.Outcome, "sonuç");
             Check.Equal(app.Path, host.Started.Single(), "yerel exe başlatıldı (ortak klasördeki değil)");
             Check.True(l.Snapshot(new[] { app }).Single().Installed, "yüklü");
+        }
+
+        // ---------- Açık uygulamayı tanıma (G3.6) ----------
+
+        [Test]
+        public void Tanima_BaslaticiKapanipKlasordekiAsilExeyiAcarsa()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("logger");
+            host.AddFile(app.Path);
+            string main = app.InstallFolder + @"\bin\LoggerMain.exe";
+            host.LauncherSpawns[app.Path] = main;
+            l.Activate(app);
+            RunningInstance inst = l.FindInstances(app).Single();
+            Check.Equal(main, host.ListProcesses().Single(p => p.Id == inst.ProcessId).ImagePath, "asıl program bulunmalı");
+            Check.True(inst.FromHangar, "Hangar'ın açtığı sayılmalı (başlatıcıdan hemen sonra açıldı)");
+            Check.Equal(LaunchOutcome.BroughtToFront, l.Activate(app).Outcome, "ikinci tıklama öne getirir");
+            Check.Equal(1, host.Started.Count, "ikinci kopya başlatılmamalı");
+        }
+
+        [Test]
+        public void Tanima_PenceresizYardimciSurecPencereSayilmaz()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("logger");
+            host.AddFile(app.Path);
+            l.Activate(app);
+            host.AddProcess(app.InstallFolder + @"\QtWebEngineProcess.exe", false);
+            host.AddProcess(app.InstallFolder + @"\QtWebEngineProcess.exe", false);
+            Check.Equal(1, l.FindInstances(app).Count, "yalnız pencereli süreç");
+            Check.Equal(LaunchOutcome.LimitReached, l.StartNew(app).Outcome, "tek pencere sınırı yardımcılar yüzünden değişmemeli");
+        }
+
+        [Test]
+        public void Tanima_YalnizPenceresizSurecVarsaYineAcik()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("logger");
+            host.AddFile(app.Path);
+            host.AddProcess(app.InstallFolder + @"\yardimci.exe", false);
+            ProcessInfo mainProc = host.AddProcess(app.Path, false);
+            RunningInstance inst = l.FindInstances(app).Single();
+            Check.Equal(mainProc.Id, inst.ProcessId, "asıl exe tercih edilir");
+            Check.Equal(LaunchOutcome.NoWindow, l.Activate(app).Outcome, "penceresiz: yeni kopya açılmaz");
+        }
+
+        [Test]
+        public void Tanima_SurecAdlariIleYorumlayiciylaCalisan()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Apps.Desktop("pyapp", @"C:\Araclar\PyApp\baslat.exe");
+            host.AddFile(app.Path);
+            host.LauncherSpawns[app.Path] = @"C:\Python\pythonw.exe";
+            l.Activate(app);
+            Check.Equal(0, l.FindInstances(app).Count, "surecAdlari olmadan bulunamaz");
+            app.ProcessNames = new[] { "pythonw.exe" };
+            Check.Equal(1, l.FindInstances(app).Count, "surecAdlari ile bulunur (.exe yazılsa da)");
+        }
+
+        [Test]
+        public void Tanima_YoluOkunamayanSurecAdiylaBulunur()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            ProcessInfo p = host.AddProcess(VisionExe, true);
+            host.HiddenPath.Add(p.Id);
+            Check.Equal(1, l.FindInstances(Apps.Desktop("Vision", VisionExe)).Count, "ad eşleşmesi yeterli");
+        }
+
+        [Test]
+        public void Tanima_BaskaKlasordekiAyniAdliExeSayilmaz()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            host.AddProcess(@"C:\Eski\Vision.exe", true);
+            Check.Equal(0, l.FindInstances(Apps.Desktop("Vision", VisionExe)).Count, "yolu farklı");
+            AppEntry managed = Managed("vision");
+            host.AddProcess(@"C:\Yerel\Uygulamalar\visionx\vision.exe", true);
+            Check.Equal(0, l.FindInstances(managed).Count, "benzer adlı başka klasör de sayılmaz");
+        }
+
+        [Test]
+        public void Tani_BulunamayanUygulamaIcinYeniSureclerYazilir()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Apps.Desktop("pyapp", @"C:\Araclar\PyApp\baslat.exe");
+            host.AddFile(app.Path);
+            host.LauncherSpawns[app.Path] = @"C:\Python\pythonw.exe";
+            host.AddProcess(@"C:\Windows\explorer.exe", true);   // önceden açık: listede olmamalı
+            l.Activate(app);
+            Check.Equal(0, l.CheckPendingLaunches(DateTime.UtcNow).Count, "süre dolmadan teşhis yok");
+            IList<string> msgs = l.CheckPendingLaunches(DateTime.UtcNow + AppLauncher.DiagnoseAfter);
+            Check.Equal(1, msgs.Count, "bir teşhis");
+            Check.True(msgs[0].Contains(@"pythonw (C:\Python\pythonw.exe)"), "yeni süreç adı ve yolu: " + msgs[0]);
+            Check.True(!msgs[0].Contains("explorer"), "eski süreçler yazılmaz");
+            Check.Equal(0, l.CheckPendingLaunches(DateTime.UtcNow.AddMinutes(1)).Count, "bir kez yazılır");
+        }
+
+        [Test]
+        public void Tani_BulunanUygulamaIcinYazilmaz()
+        {
+            FakeProcessHost host;
+            AppLauncher l = Setup(out host);
+            l.Activate(Apps.Desktop("Vision", VisionExe));
+            Check.Equal(0, l.CheckPendingLaunches(DateTime.UtcNow + AppLauncher.DiagnoseAfter).Count, "bulundu: teşhis yok");
         }
 
         private static AppEntry Managed(string id)

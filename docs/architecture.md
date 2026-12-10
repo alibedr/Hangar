@@ -44,14 +44,24 @@ Implemented in `AppLauncher` (G3):
 | Running but no main window (tray / hidden) | `NoWindow` warning, no second instance | as above |
 | Web app | open the URL in the default browser (not tracked) | same |
 
-Detection: `WindowsProcessHost.FindByPath` lists processes with the exe's file name and keeps those whose full image
-path (`QueryFullProcessImageName`, works across 32/64 bit) equals the configured path. If the path cannot be read
-(protected process) a name match counts. Bring to front: restore if minimised, `SetForegroundWindow` (allowed because
-Hangar is the foreground window when the user clicks).
+Detection (G3.6, `AppLauncher.Belongs`): `WindowsProcessHost.ListProcesses` returns every process with its image path
+(`QueryFullProcessImageName`, works across 32/64 bit) once per refresh. A process belongs to an app when
 
-Known limit: if the configured exe is a launcher that starts another exe and exits, or an interpreter
-(`pythonw.exe script.py`), detection by path does not identify the application. Package such tools as their own exe
-(see `YAPILACAKLAR.md`).
+- managed app: its exe lies anywhere inside the app's local folder (`InstallFolder`) — covers launcher exes that start
+  another exe of the same folder and exit;
+- direct `yol`: its image path equals the configured path;
+- the image path cannot be read (protected process): its name equals the exe name;
+- its name is listed in `surecAdlari` (interpreters such as `pythonw`, programs outside the folder).
+
+Start time and main window are read only for matched processes (`FillDetails`). Matched processes **with a main
+window** are the app's windows; if none has one, the app is still open with a single entry (the configured exe preferred)
+— windowless helpers (e.g. `QtWebEngineProcess`) neither count as windows nor fill `maksPencere`. A process that started
+within 30 s after Hangar's launch counts as "started by Hangar" (launcher → real program).
+If an app started by Hangar is still not found after 8 s, `CheckPendingLaunches` writes the processes that started since
+the launch (name and path) to `logs\islemler.log`, so the right `surecAdlari` entry can be added.
+
+Bring to front: newest window first, then the others; restore if minimised, `SetForegroundWindow` (allowed because
+Hangar is the foreground window when the user clicks).
 
 ## Install model (G5)
 

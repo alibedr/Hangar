@@ -42,9 +42,13 @@ namespace Hangar
             try
             {
                 var host = new WindowsProcessHost();
-                int self = Process.GetCurrentProcess().Id;
-                foreach (ProcessInfo p in host.FindByPath(Application.ExecutablePath))
-                    if (p.Id != self && host.BringToFront(p.Id)) return;
+                string exe = Application.ExecutablePath;
+                foreach (ProcessInfo p in host.ListProcesses())
+                {
+                    bool same = p.ImagePath != null ? WindowsProcessHost.SamePath(p.ImagePath, exe)
+                                                    : string.Equals(p.Name, System.IO.Path.GetFileNameWithoutExtension(exe), StringComparison.OrdinalIgnoreCase);
+                    if (same && host.BringToFront(p.Id)) return;
+                }
             }
             catch (Exception ex) { ErrorText.LogTechnical("açık Hangar öne getirilemedi", ex); }
         }

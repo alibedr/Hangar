@@ -367,6 +367,11 @@ namespace Hangar
             _running.SetItems(items);
             LayoutSide();
             UpdateStatusText();
+
+            // Başlatılıp bulunamayan uygulama: teşhis islemler.log'a yazıldı, kullanıcıya bir kez söylenir (G3.6)
+            IList<string> unseen = _launcher.CheckPendingLaunches(DateTime.UtcNow);
+            if (unseen.Count > 0)
+                _toast.ShowMessage(unseen[0].Split(':')[0] + " açıldı ama Hangar çalışan sürecini bulamadı; ayrıntı logs\\islemler.log'da", true);
         }
 
         private void ApplyFilter()

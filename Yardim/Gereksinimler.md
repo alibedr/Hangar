@@ -55,6 +55,7 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 | G3.2 | Gerekirse uygulama başına birden fazla pencereye izin | Karşılandı | `maksPencere` > 1 ise sağ tık → Yeni pencere aç (`StartNew`); sınırda Türkçe uyarı. Testler: `YeniPencere_*`. |
 | G3.3 | Uygulama Hangar dışından açıldıysa da ikinci kopya açılmasın | Kısmen | Süreçler exe yoluyla bulunur (`FindByPath`, `QueryFullProcessImageName`); dışarıdan açılanlar listede "Hangar dışında açıldı". Test: `Ac_HangarDisindaAcilmisUygulamaOneGetirilir`. |
 | G3.4 | Web arayüzlü uygulamalar | Karşılandı | Varsayılan tarayıcıda açılır (`OpenUrl`); süreç olarak izlenmez. Test: `Web_*`. |
+| G3.6 | Bazı uygulamalar açılınca Hangar'da açık görünmüyor, sağdaki listeye gelmiyor (Ali Bedir, 0.1 denemesi, 10.12.2026) | Kısmen | Neden: Hangar yalnız tam olarak yazılan exe'yi arıyordu; exe başka bir programı açıp kapanınca ya da uygulama yorumlayıcıyla çalışınca bulunamıyordu. Çözüm: yüklenen uygulamada klasöründeki her exe o uygulamaya sayılır; `surecAdlari` alanı; penceresiz yardımcı süreçler pencere sayılmaz; başlatıcıdan 30 sn içinde açılan "Hangar açtı" sayılır; bulunamazsa 8 sn sonra `islemler.log`'a yeni süreçler yazılır (`AppLauncher.Belongs`, `FromList`, `CheckPendingLaunches`). Testler: `Tanima_*`, `Tani_*`, `Liste_SurecAdlariOkunur`. Hangi uygulamalar olduğu ve gerçek süreçleriyle doğrulanacak. |
 | G3.5 | Açılamayan uygulamada anlaşılır neden | Karşılandı | `ErrorText.DescribeStart` (bulunamadı, erişim, yönetici izni…); ayrıntı `hatalar.log`'a, işlem `islemler.log`'a. |
 
 ### G4 — Ana ekran (0.1)

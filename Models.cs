@@ -51,6 +51,11 @@ namespace Hangar
         /// Bu uygulamayı görebilecek roller. Şimdilik yalnız kaydedilir; yetkilendirme sonraki sürümde (YAPILACAKLAR.md).
         /// </summary>
         public IList<string> Roles { get; internal set; }
+        /// <summary>
+        /// Uygulamanın çalışırken görünen süreç adları (uzantısız; apps.json'da "surecAdlari"). Exe başka bir programı
+        /// başlatıp kapanıyorsa ya da uygulama yorumlayıcıyla (pythonw, javaw) çalışıyorsa bulunması için (G3.6). Boş olabilir.
+        /// </summary>
+        public IList<string> ProcessNames { get; internal set; }
         /// <summary>Aynı anda en fazla kaç pencere (süreç) açılabilir; varsayılan 1 (G3).</summary>
         public int MaxInstances { get; internal set; }
 
@@ -103,6 +108,7 @@ namespace Hangar
         [DataMember(Name = "maksPencere", Order = 11, EmitDefaultValue = false)] public int MaxInstances;
         [DataMember(Name = "klasor", Order = 12, EmitDefaultValue = false)] public string Folder;
         [DataMember(Name = "exe", Order = 13, EmitDefaultValue = false)] public string Exe;
+        [DataMember(Name = "surecAdlari", Order = 14, EmitDefaultValue = false)] public List<string> ProcessNames;
     }
 
     // ---------- Kullanıcı ayarları ----------

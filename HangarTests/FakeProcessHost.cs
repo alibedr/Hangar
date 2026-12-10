@@ -12,7 +12,7 @@ namespace HangarTests
     /// </summary>
     public sealed class FakeProcessHost : IProcessHost
     {
-        private readonly Dictionary<string, List<ProcessInfo>> _running = new Dictionary<string, List<ProcessInfo>>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<ProcessInfo> _procs = new List<ProcessInfo>();
         private readonly HashSet<string> _files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int _nextPid = 1000;
         private DateTime _clock = new DateTime(2026, 12, 10, 9, 0, 0);
@@ -21,8 +21,15 @@ namespace HangarTests
         public readonly List<int> Fronted = new List<int>();
         public readonly List<int> CloseRequests = new List<int>();
         public readonly List<string> Started = new List<string>();
-        /// <summary>Penceresi olmayan (tepside / gizli) süreçler.</summary>
+        /// <summary>Penceresi olmayan (tepside / gizli / yardımcı) süreçler.</summary>
         public readonly HashSet<int> Windowless = new HashSet<int>();
+        /// <summary>Exe yolu okunamayan (korumalı) süreçler.</summary>
+        public readonly HashSet<int> HiddenPath = new HashSet<int>();
+        /// <summary>
+        /// Başlatıcı exe'ler: anahtar başlatılınca kendisi kapanır ve değerdeki exe'yi açar (birkaç saniye sonra açılan
+        /// asıl program gibi; saat bir saniye ilerler).
+        /// </summary>
+        public readonly Dictionary<string, string> LauncherSpawns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Verilirse Start bu hatayı fırlatır.</summary>
         public Exception StartError;
         /// <summary>Verilirse OpenUrl bu hatayı fırlatır.</summary>
@@ -33,40 +40,69 @@ namespace HangarTests
         /// <summary>Hangar dışından (ör. masaüstü kısayolu) açılmış bir süreç ekler.</summary>
         public int AddExternal(string path)
         {
-            ProcessInfo p = NewProcess();
-            List(path).Add(p);
-            return p.Id;
+            return AddProcess(path, true).Id;
+        }
+
+        /// <summary>Herhangi bir süreç ekler (yardımcı süreç, yorumlayıcı vb.).</summary>
+        public ProcessInfo AddProcess(string path, bool hasWindow)
+        {
+            _clock = _clock.AddMinutes(1);
+            return Add(path, hasWindow);
         }
 
         /// <summary>Süreç kendiliğinden kapandı.</summary>
         public void Exit(int pid)
         {
-            foreach (List<ProcessInfo> l in _running.Values) l.RemoveAll(p => p.Id == pid);
+            _procs.RemoveAll(p => p.Id == pid);
         }
 
-        public int CountRunning(string path) { return List(path).Count; }
+        public int CountRunning(string path) { return _procs.Count(p => string.Equals(p.ImagePath, path, StringComparison.OrdinalIgnoreCase)); }
 
         public bool FileExists(string path) { return path != null && _files.Contains(path); }
 
-        public IList<ProcessInfo> FindByPath(string exePath)
+        public IList<ProcessInfo> ListProcesses()
         {
-            return List(exePath).Select(p => new ProcessInfo(p.Id, p.StartTime)).ToList();
+            return _procs.Select(p => new ProcessInfo { Id = p.Id, Name = p.Name, ImagePath = HiddenPath.Contains(p.Id) ? null : p.ImagePath }).ToList();
+        }
+
+        public void FillDetails(ProcessInfo info)
+        {
+            ProcessInfo p = _procs.FirstOrDefault(x => x.Id == info.Id);
+            if (p == null) return;
+            info.StartTime = p.StartTime;
+            info.HasWindow = !Windowless.Contains(p.Id);
         }
 
         public ProcessInfo Start(string path, string arguments, string workingDirectory)
         {
             if (StartError != null) throw StartError;
             if (!_files.Contains(path)) throw new Win32Exception(2);
-            ProcessInfo p = NewProcess();
-            List(path).Add(p);
+            _clock = _clock.AddMinutes(1);
+            ProcessInfo p = Add(path, true);
             Started.Add(path + (string.IsNullOrEmpty(arguments) ? "" : " " + arguments));
-            return new ProcessInfo(p.Id, p.StartTime);
+            var result = new ProcessInfo(p.Id, p.StartTime);
+            string spawned;
+            if (LauncherSpawns.TryGetValue(path, out spawned))
+            {
+                Exit(p.Id);                        // başlatıcı kapandı
+                _clock = _clock.AddSeconds(1);
+                Add(spawned, true);                // asıl program açıldı
+            }
+            return result;
+        }
+
+        private ProcessInfo Add(string path, bool hasWindow)
+        {
+            var p = new ProcessInfo { Id = _nextPid++, Name = System.IO.Path.GetFileNameWithoutExtension(path), ImagePath = path, StartTime = _clock };
+            _procs.Add(p);
+            if (!hasWindow) Windowless.Add(p.Id);
+            return p;
         }
 
         public bool BringToFront(int processId)
         {
             if (Windowless.Contains(processId)) return false;
-            if (!_running.Values.Any(l => l.Any(p => p.Id == processId))) return false;
+            if (!_procs.Any(p => p.Id == processId)) return false;
             Fronted.Add(processId);
             return true;
         }
@@ -74,7 +110,7 @@ namespace HangarTests
         public bool RequestClose(int processId)
         {
             if (Windowless.Contains(processId)) return false;
-            if (!_running.Values.Any(l => l.Any(p => p.Id == processId))) return false;
+            if (!_procs.Any(p => p.Id == processId)) return false;
             CloseRequests.Add(processId);
             Exit(processId);
             return true;
@@ -84,19 +120,6 @@ namespace HangarTests
         {
             if (UrlError != null) throw UrlError;
             OpenedUrls.Add(url);
-        }
-
-        private ProcessInfo NewProcess()
-        {
-            _clock = _clock.AddMinutes(1);
-            return new ProcessInfo(_nextPid++, _clock);
-        }
-
-        private List<ProcessInfo> List(string path)
-        {
-            List<ProcessInfo> l;
-            if (!_running.TryGetValue(path ?? "", out l)) { l = new List<ProcessInfo>(); _running[path ?? ""] = l; }
-            return l;
         }
     }
 
