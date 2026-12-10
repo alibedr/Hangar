@@ -92,13 +92,31 @@ All questions and information windows use `ThemedDialog` (themed, safe default),
   buffer, cancellation per buffer), then move the old copy aside, move the new one in, delete the old one. Leftover
   temp folders from an interrupted session are removed first. The form refuses to install or uninstall while the app
   is running.
-- Updating (new version on the share) is intentionally not implemented (G5.5); reinstalling replaces the local copy.
+- Updating an installed app (new version on the share) is intentionally not implemented (G5.5); reinstalling replaces
+  the local copy.
+
+## Self-update (G6)
+
+Same design as Vision's `AppUpdate.cs` (copied and adapted, never shared):
+
+- Source folder: `AppSettings.UpdateFolder`, else the main list's folder (`\\18.210.6.81\Hangar\`); `-` disables it.
+  Candidates are `Hangar.exe` in that folder and in `v<version>` sub-folders; the version is the exe's file version.
+- `UpdateWatcher` checks after the window opens (445 reachability 1.5 s, scan 5 s), then every 24 h; a manual check is in
+  the menu. Found → `UpdateDialog` asks; later checks only light the badge on the menu button.
+- `Stage` copies only the top-level files of the source (no sub-folders, never `apps.json`) into `<exe>\_guncelleme`;
+  `Swap` renames existing files to `.eski`, moves the new ones in, rolls back on failure.
+- `Program.Main`: `PrepareAtStartup(args)` runs before the single-instance mutex (waits for `--bekle=<pid>`, deletes
+  `.eski`); `RestartIfRequested()` runs after the mutex is released.
+- `release/SurumNotlari.md` is embedded (`Hangar.SurumNotlari.md`) and shipped in the zip; `WhatsNewDialog` shows the
+  "Bu sürümde yeni" section once after an update (`AppSettings.LastSeenVersion`).
 
 ## Start-up
 
 1. `Program.Main`: crash handlers (`logs\hatalar.log`), single-instance mutex `Local\Hangar-tek-kopya` (a second start
    brings the running Hangar to the front), settings from `%APPDATA%\Hangar\ayarlar.xml`, theme.
-2. `MainForm.OnShown`: load the main list with fallback (background task), build cards, start the 2 s poll timer.
+   `AppUpdater.PrepareAtStartup` runs first (see Self-update).
+2. `MainForm.OnShown`: load the main list with fallback (background task), build cards, start the 2 s poll timer,
+   show "what's new" once after an update, then start the update watcher.
 
 ## Persistent state
 
@@ -107,6 +125,6 @@ All questions and information windows use `ThemedDialog` (themed, safe default),
 | Main application list | `\\18.210.6.81\Hangar\apps.json` | maintained by the administrator; read only by Hangar |
 | Local copy of the list | `%LOCALAPPDATA%\Hangar\apps.json` | `AppCatalogStore.LoadWithFallback` |
 | Installed applications | `%LOCALAPPDATA%\Hangar\Uygulamalar\<kimlik>\` | `AppInstaller` |
-| Theme, window position, main list path | `%APPDATA%\Hangar\ayarlar.xml` | `SettingsStore` (`XmlSerializer`, `.tmp` then move) |
+| Theme, window position, main list path, update folder, last seen version | `%APPDATA%\Hangar\ayarlar.xml` | `SettingsStore` (`XmlSerializer`, `.tmp` then move) |
 | Technical errors | `<exe>\logs\hatalar.log` (+ `.1`, 5 MB) | `ErrorText` |
 | Actions (opened, brought to front, closed, failed) | `<exe>\logs\islemler.log` (+ `.1`) | `ActivityLog` |

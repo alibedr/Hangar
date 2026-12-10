@@ -56,6 +56,8 @@
     <Compile Include="Controls.cs" />
     <Compile Include="AppCard.cs" />
     <Compile Include="AppMeta.cs" />
+    <Compile Include="AppUpdate.cs" />
+    <Compile Include="WhatsNew.cs" />
     <Compile Include="RunningPanel.cs" />
     <Compile Include="ThemedDialog.cs">
       <SubType>Form</SubType>
@@ -72,6 +74,10 @@
     <!-- Üst çubuktaki logo -->
     <EmbeddedResource Include="docs\simge.png">
       <LogicalName>Hangar.simge.png</LogicalName>
+    </EmbeddedResource>
+    <!-- "Bu sürümde neler yeni" penceresi (G6.4) -->
+    <EmbeddedResource Include="release\SurumNotlari.md">
+      <LogicalName>Hangar.SurumNotlari.md</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>

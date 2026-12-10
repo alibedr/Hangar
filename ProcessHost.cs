@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Windows.Forms;
 
 namespace Hangar
 {
@@ -112,15 +115,101 @@ namespace Hangar
         public bool BringToFront(int processId)
         {
             IntPtr h = MainWindow(processId);
-            // Görünür penceresi yoksa: X ile bildirim alanına (görev çubuğunun sağı) küçülmüş uygulamanın gizli ana
-            // penceresi aranır ve yeniden gösterilir (G3.7)
-            if (h == IntPtr.Zero) h = HiddenMainWindow(processId);
-            if (h == IntPtr.Zero) return false;
+            if (h != IntPtr.Zero) return Show(h);
+
+            // Görünür penceresi yok: X ile bildirim alanına (görev çubuğunun sağı) küçülmüş uygulama (G3.7, G3.8).
+            // Qt uygulaması: pencereye dışarıdan "göster" denirse Qt kendini hâlâ gizli sanar, pencere bembeyaz kalır ve
+            // simgesi bozulur. Bu yüzden kullanıcının yaptığı yapılır: uygulamanın bildirim simgesine "tıklandı" iletisi
+            // gönderilir, pencereyi uygulama kendisi açar.
+            IntPtr tray = QtTrayWindow(processId);
+            if (tray != IntPtr.Zero) return ClickQtTrayIcon(processId, tray);
+
+            IntPtr hidden = HiddenMainWindow(processId);
+            if (hidden == IntPtr.Zero) return false;
+            if (ClassName(hidden).StartsWith("Qt", StringComparison.Ordinal)) return false;   // Qt penceresine dışarıdan dokunulmaz
+            return Show(hidden);
+        }
+
+        private static bool Show(IntPtr h)
+        {
             if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
             else ShowWindow(h, SW_SHOW);
             // Hangar o an öndeki pencere olduğu için (kullanıcı tıkladı) Windows öne getirmeye izin verir
             return SetForegroundWindow(h);
         }
+
+        /// <summary>Qt'nin bildirim simgesi iletilerini alan gizli penceresi (başlığı "QTrayIconMessageWindow"); yoksa Zero.</summary>
+        private static IntPtr QtTrayWindow(int processId)
+        {
+            IntPtr found = IntPtr.Zero;
+            try
+            {
+                EnumWindows((h, l) =>
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (pid != (uint)processId) return true;
+                    if (WindowText(h) != QtTrayWindowTitle) return true;
+                    found = h;
+                    return false;
+                }, IntPtr.Zero);
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("bildirim simgesi penceresi aranamadı (" + processId + ")", ex); }
+            return found;
+        }
+
+        /// <summary>
+        /// Qt bildirim simgesine önce tek tıklama (Qt'de "Trigger"), pencere açılmazsa çift tıklama ("DoubleClick")
+        /// iletisi gönderir; pencere görününce öne getirir. Pencere açılmadıysa false (kullanıcı simgeye yönlendirilir).
+        /// </summary>
+        private static bool ClickQtTrayIcon(int processId, IntPtr tray)
+        {
+            AllowSetForegroundWindow(processId);   // uygulama kendi penceresini öne alabilsin
+            Point c = Cursor.Position;
+            IntPtr anchor = (IntPtr)((c.X & 0xFFFF) | ((c.Y & 0xFFFF) << 16));
+            foreach (int click in new[] { NIN_SELECT, WM_LBUTTONDBLCLK })
+            {
+                PostMessage(tray, QtTrayMessage, anchor, (IntPtr)click);   // HIWORD: simge kimliği (Qt'de 0)
+                for (int waited = 0; waited < TrayWaitMs; waited += 100)
+                {
+                    Thread.Sleep(100);
+                    IntPtr h = MainWindow(processId);
+                    if (h != IntPtr.Zero)
+                    {
+                        SetForegroundWindow(h);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static string WindowText(IntPtr h)
+        {
+            int n = GetWindowTextLength(h);
+            if (n <= 0) return "";
+            var sb = new StringBuilder(n + 1);
+            GetWindowText(h, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        private static string ClassName(IntPtr h)
+        {
+            var sb = new StringBuilder(256);
+            return GetClassName(h, sb, sb.Capacity) > 0 ? sb.ToString() : "";
+        }
+
+        private const string QtTrayWindowTitle = "QTrayIconMessageWindow";
+        /// <summary>Qt'nin bildirim simgesi iletisi: WM_APP + 101 (qwindowssystemtrayicon.cpp, Qt 5.10+ ve Qt 6).</summary>
+        private const int QtTrayMessage = 0x8000 + 101;
+        private const int NIN_SELECT = 0x0400;
+        private const int WM_LBUTTONDBLCLK = 0x0203;
+        /// <summary>Her tıklamadan sonra pencerenin açılması için en fazla bekleme.</summary>
+        private const int TrayWaitMs = 1000;
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
 
         public bool RequestClose(int processId)
         {
@@ -168,6 +257,7 @@ namespace Hangar
                     if (pid != (uint)processId) return true;
                     if (GetWindow(h, GW_OWNER) != IntPtr.Zero) return true;
                     if (GetWindowTextLength(h) == 0) return true;
+                    if (WindowText(h) == QtTrayWindowTitle) return true;   // Qt'nin simge penceresi (G3.8)
                     if ((GetWindowLong(h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return true;
                     found = h;
                     return false;

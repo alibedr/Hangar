@@ -45,6 +45,8 @@
     <Compile Include="SettingsTests.cs" />
     <Compile Include="InstallerTests.cs" />
     <Compile Include="MetaTests.cs" />
+    <Compile Include="UpdateTests.cs" />
+    <Compile Include="ReleaseNotesTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Hangar.csproj">

@@ -26,7 +26,6 @@ _Şu an yok._
   uygulamalarının kendi güncelleyicisi yok); Vision şimdilik kendi güncelleyicisini kullanır, ileride güncelleme klasörü
   boşaltılıp Hangar'a bırakılabilir.
   - *Kaynak:* Ali Bedir · 10.12.2026 — "Şu an için güncelleme kısmına girmeyelim."
-- [ ] **Hangar'ın kendini güncellemesi** (ortak klasördeki Hangar.exe'den).
 
 ### Giriş ve yetki (sonraki sürüm)
 

@@ -17,6 +17,8 @@ application source files sit in the repository root (single namespace `Hangar`),
 | `Controls.cs` | `FlatButton`, `SegmentFilter`, `Toast`, `SearchBox`, `ThemedMenuRenderer` |
 | `AppCard.cs` | Application card (scrollable description, icon, version) |
 | `AppMeta.cs` | `AppIcons` (icon from exe incl. UNC paths, disk cache, monogram tint), `AppVersions` (exe version) |
+| `AppUpdate.cs` | Self-update (G6): `AppUpdater`, `UpdateWatcher`, `UpdateDialog`, `UpdateCandidate` |
+| `WhatsNew.cs` | `ReleaseNotes` (parse embedded `release/SurumNotlari.md`), `WhatsNewDialog` |
 | `RunningPanel.cs` | "Açık uygulamalar" panel |
 | `MainForm.cs` | Main window |
 | `apps.ornek.json` | Example list, embedded as `Hangar.apps.ornek.json` |

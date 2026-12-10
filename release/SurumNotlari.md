@@ -30,3 +30,7 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Web arayüzlü uygulamalar tarayıcıda açılır.
 - Uygulamalar adına ya da açıklamasına göre aranabilir; tümü, yüklü olanlar ya da açık olanlar listelenebilir.
 - Koyu ve açık tema arasında geçiş yapılabilir.
+- Hangar ortak klasörde yeni sürümü görünce sorar ve tek tıklamayla kendini günceller.
+- Güncellemeden sonraki ilk açılışta bu sürümde gelenler gösterilir; aynı notlara **Menü → Sürüm notları** ile de ulaşılır.
+- **Menü → Güncellemeleri denetle** ile yeni Hangar sürümü olup olmadığına hemen bakılabilir.
+- Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

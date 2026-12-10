@@ -126,6 +126,13 @@ namespace Hangar
         public bool Maximized;
         /// <summary>Ana uygulama listesi (sanal makinedeki ortak klasör). Değiştirmek için ayarlar.xml düzenlenir.</summary>
         public string CatalogPath = DefaultCatalogPath;
+        /// <summary>
+        /// Hangar'ın yeni sürümüne bakılan klasör (G6). Boşsa ana listenin klasörü (\\18.210.6.81\Hangar\); "-" yazılırsa
+        /// güncelleme denetimi kapalıdır.
+        /// </summary>
+        public string UpdateFolder;
+        /// <summary>"Bu sürümde neler yeni" penceresinin en son gösterildiği sürüm (G6.4).</summary>
+        public string LastSeenVersion;
 
         public const string DefaultCatalogPath = @"\\18.210.6.81\Hangar\apps.json";
 

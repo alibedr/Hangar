@@ -57,6 +57,7 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 | G3.4 | Web arayüzlü uygulamalar | Karşılandı | Varsayılan tarayıcıda açılır (`OpenUrl`); süreç olarak izlenmez. Test: `Web_*`. |
 | G3.6 | Bazı uygulamalar açılınca Hangar'da açık görünmüyor, sağdaki listeye gelmiyor (Ali Bedir, 0.1 denemesi, 10.12.2026) | Kısmen | Neden: Hangar yalnız tam olarak yazılan exe'yi arıyordu; exe başka bir programı açıp kapanınca ya da uygulama yorumlayıcıyla çalışınca bulunamıyordu. Çözüm: yüklenen uygulamada klasöründeki her exe o uygulamaya sayılır; `surecAdlari` alanı; penceresiz yardımcı süreçler pencere sayılmaz; başlatıcıdan 30 sn içinde açılan "Hangar açtı" sayılır; bulunamazsa 8 sn sonra `islemler.log`'a yeni süreçler yazılır (`AppLauncher.Belongs`, `FromList`, `CheckPendingLaunches`). Testler: `Tanima_*`, `Tani_*`, `Liste_SurecAdlariOkunur`. Hangi uygulamalar olduğu ve gerçek süreçleriyle doğrulanacak. |
 | G3.7 | X'e basınca kapanmayıp bildirim alanında (görev çubuğunun sağı) çalışmaya devam eden uygulama Hangar'da görünmüyordu (Ali Bedir, 10.12.2026) | Kısmen | Görünür penceresi olmayan ama çalışan süreç "Açık · arka planda" gösterilir (`RunningInstance.InBackground`, `AppState.InBackground`); Aç / Öne getir gizli ana pencereyi (sahipsiz, başlıklı, başlık çubuklu üst düzey pencere) yeniden gösterir (`WindowsProcessHost.HiddenMainWindow`); açılamazsa ve Kapat'ta kullanıcı simgeye yönlendirilir. Uygulama Windows açılışında başka bir konumdan başlamışsa teşhis kaydı bunu da yazar (`surecAdlari` ile tanıtılır). Testler: `ArkaPlan_*`, `Tani_AyniAdlaBaskaKonumdanAcikOlaniSoyler`. Gerçek uygulamayla doğrulanacak. |
+| G3.8 | Bildirim alanına inmiş Qt uygulaması Öne getir ile açılınca bembeyaz kalıyor, sonra simgesi ve X çalışmıyordu (Ali Bedir, 10.12.2026) | Kısmen | Qt penceresine dışarıdan "göster" denmez. Uygulamanın Qt bildirim simgesi penceresi (başlığı `QTrayIconMessageWindow`) bulunur ve ona simgeye tıklanmış gibi ileti gönderilir (`WM_APP+101`: önce tek tıklama `NIN_SELECT`, açılmazsa çift tıklama); pencereyi uygulama kendisi açar. Açılmazsa kullanıcı simgeye yönlendirilir. Qt dışı uygulamalarda G3.7 yolu sürer (`WindowsProcessHost.BringToFront`, `ClickQtTrayIcon`). Gerçek uygulamayla doğrulanacak. |
 | G3.5 | Açılamayan uygulamada anlaşılır neden | Karşılandı | `ErrorText.DescribeStart` (bulunamadı, erişim, yönetici izni…); ayrıntı `hatalar.log`'a, işlem `islemler.log`'a. |
 
 ### G4 — Ana ekran (0.1)
@@ -81,10 +82,22 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 | G5.2 | Ana liste sanal makinede; Hangar yerelde kopyasını tutsun, ulaşamazsa onu kullansın | Kısmen | `AppSettings.CatalogPath` (varsayılan `\\18.210.6.81\Hangar\apps.json`), `AppCatalogStore.LoadWithFallback`: okunursa `%LOCALAPPDATA%\Hangar\apps.json`'a kopyalanır; okunamaz ya da bozuksa kopya kullanılır, sarı uyarı. Arka planda okunur (ağ beklerken arayüz donmaz). Testler: `YerelKopya_*`. |
 | G5.3 | Yüklü uygulamalar Hangar'da ayrıca görünsün; uygulama açıklaması kullanıcıya ne işe yaradığını anlatsın | Karşılandı | Yüklü olup olmadığı yerel exe'ye bakılarak (`AppState.Installed`); kart: Yüklü değil → Yükle, Yükleniyor %n → İptal; süzgeç Tümü / Yüklü / Açık; `aciklama` kartta. |
 | G5.4 | Masaüstü kısayolu ve kaldırma | Kısmen | Sağ tık: Masaüstüne kısayol koy (`CreateDesktopShortcut`, WScript.Shell), Bu bilgisayardan kaldır (`Uninstall`; açık uygulama kaldırılamaz; yalnız Hangar'ın koyduğu kısayol silinir). |
-| G5.5 | Ortak klasördeki yeni sürümün yerele alınması (güncelleme) | Açık | Ürün sahibinin kararıyla şimdilik yapılmıyor (10.12.2026); YAPILACAKLAR.md. Geçici yol: kaldır + yükle. |
+| G5.5 | Ortak klasördeki uygulamanın yeni sürümünün yerele alınması (uygulama güncellemesi) | Açık | Ürün sahibinin kararıyla şimdilik yapılmıyor (10.12.2026); YAPILACAKLAR.md. Geçici yol: kaldır + yükle. Hangar'ın kendi güncellemesi G6'dadır. |
+
+### G6 — Hangar'ın kendini güncellemesi (0.1)
+
+Vision'daki otomatik güncellemeyle aynı düşünce (Ali Bedir, 10.12.2026: "Burdaki mentalite visiondaki ile aynı olacak").
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G6.1 | Hangar yerel exe'den çalışır; ortak Hangar klasöründeki Hangar.exe ile sürümünü karşılaştırır, daha yenisi varsa güncellemeyi önerir | Kısmen | `AppUpdater.FindNewer`: klasörün kendisindeki ve `v1.2` gibi alt klasörlerdeki Hangar.exe'nin dosya sürümü; yalnız çalışandan yenisi, en yükseği. Klasör: `ayarlar.xml` → `UpdateFolder`, boşsa ana listenin klasörü (`\\18.210.6.81\Hangar\`), `-` ise kapalı (`FolderFor`). Ana pencere açıldıktan sonra arka planda bakılır (sunucu 445'e 1,5 sn, tarama 5 sn sınırı); Hangar ortak klasörün içinden çalışıyorsa bakılmaz. Testler: `Surum_*`, `Klasor_AnaListeninKlasoru`, `Arama_SonucVeNeden`. |
+| G6.2 | Önce sorar; "Güncelle" denirse dosyalar güvenle değişir, Hangar yeni sürümle yeniden açılır | Kısmen | `UpdateDialog` (temalı): "Hangar X hazır · Kullandığınız sürüm: Y", Güncelle / Şimdi değil, "Neler yeni" (ortak klasördeki `SurumNotlari.md`). `Stage`: Hangar'ın klasöründe `_guncelleme`'ye kopya (boyut denetimi); `Swap`: eskiler `.eski`, yeniler yerine; hata olursa geri alınır. Yalnız klasörün kendi dosyaları alınır; alt klasörler, `apps.json` ve `logs` alınmaz. Testler: `Guncelleme_*`. |
+| G6.3 | Yeniden başlatma ve temizlik | Kısmen | `RestartIfRequested`: tek kopya kilidi bırakıldıktan sonra yeni exe `--bekle=<pid>` ile başlar; `PrepareAtStartup`: tek kopya denetiminden önce eski sürecin kapanması beklenir, `.eski` dosyalar silinir. |
+| G6.4 | Güncellemeden sonra sürüm notları gösterilir | Kısmen | Exe'ye gömülü `release/SurumNotlari.md`'nin "Bu sürümde yeni" bölümü (`ReleaseNotes`, `WhatsNewDialog`): ilk açılışta bir kez (`AppSettings.LastSeenVersion`; yeni kurulumda gösterilmez), Menü → Sürüm notları ile her zaman. Testler: `ReleaseNotesTests` (gömülü notların bu sürüme ait ve kurallara uygun olması dahil). |
+| G6.5 | Hangar açık kaldıkça da haber verilsin; elle denetlenebilsin | Kısmen | `UpdateWatcher`: günde bir kez bakar, bulursa menü düğmesinde sarı nokta ve menünün başında "Yeni sürüm var — … güncelle…" (pencere açmaz). Menü → Güncellemeleri denetle: sonucu her durumda söyler. |
 
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 10.12.2026 | İlk derleme (`ilk-surum`): G1–G5 |
+| 0.1 | 10.12.2026 | İlk derleme (`ilk-surum`): G1–G6 |

@@ -12,9 +12,12 @@ namespace Hangar
         private const string SingleInstanceName = "Local\\Hangar-tek-kopya";
 
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
             InstallCrashHandlers();
+            // Güncellemeden sonra yeniden başlatıldıysa eski Hangar'ın kapanması beklenir (tek kopya kilidini bıraksın);
+            // önceki güncellemeden kalan .eski dosyalar silinir (G6.3)
+            AppUpdater.PrepareAtStartup(args);
             bool createdNew;
             using (var mutex = new Mutex(true, SingleInstanceName, out createdNew))
             {
@@ -35,6 +38,8 @@ namespace Hangar
                 Application.Run(new MainForm(launcher, settings, settingsPath));
                 GC.KeepAlive(mutex);
             }
+            // Güncelleme yapıldıysa yeni sürüm, tek kopya kilidi bırakıldıktan sonra başlatılır
+            AppUpdater.RestartIfRequested();
         }
 
         private static void BringExistingToFront()

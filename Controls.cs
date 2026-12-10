@@ -40,6 +40,14 @@ namespace Hangar
             set { _kind = value; Invalidate(); }
         }
 
+        /// <summary>Sağ üstte küçük bildirim noktası (ör. yeni Hangar sürümü var).</summary>
+        public bool Badge
+        {
+            get { return _badge; }
+            set { _badge = value; Invalidate(); }
+        }
+        private bool _badge;
+
         public IconKind Icon
         {
             get { return _icon; }
@@ -117,6 +125,10 @@ namespace Hangar
             Theme.DrawRounded(g, line, r, 8, 1f);
             if (Focused && ShowFocusCues) Theme.DrawRounded(g, Theme.Accent, new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f), 7, 2f);
 
+            if (_badge)
+            {
+                using (var b = new SolidBrush(Theme.Warn)) g.FillEllipse(b, Width - 12, 3, 9, 9);
+            }
             if (Text.Length == 0)
             {
                 float s = Math.Min(Width, Height) * 0.5f;

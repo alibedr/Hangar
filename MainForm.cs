@@ -56,6 +56,10 @@ namespace Hangar
         private volatile int _metaGeneration;
         /// <summary>Süren yüklemeler: uygulama kimliği → iptal anahtarı.</summary>
         private readonly Dictionary<string, CancellationTokenSource> _installs = new Dictionary<string, CancellationTokenSource>();
+        /// <summary>Hangar'ın yeni sürüm denetimi (G6).</summary>
+        private UpdateWatcher _updates;
+        private readonly ToolStripMenuItem _updateItem = new ToolStripMenuItem();
+        private readonly ToolStripSeparator _updateSep = new ToolStripSeparator();
 
         public MainForm(AppLauncher launcher, AppSettings settings, string settingsPath)
         {
@@ -171,6 +175,59 @@ namespace Hangar
             base.OnShown(e);
             LoadCatalog(true);
             _poll.Start();
+            StartUpdates();
+        }
+
+        // ---------- Hangar'ın kendini güncellemesi (G6) ----------
+
+        /// <summary>
+        /// Güncellemeden sonraki ilk açılışta "Bu sürümde neler yeni" bir kez gösterilir; kapanınca (ya da gösterilmezse
+        /// hemen) ortak klasörde yeni Hangar sürümü aranır. Hangar açık kaldıkça günde bir kez yeniden bakılır.
+        /// </summary>
+        private void StartUpdates()
+        {
+            _updates = new UpdateWatcher(this, () => AppUpdater.FolderFor(_settings));
+            _updates.Changed += RefreshUpdateNotice;
+
+            bool usedBefore = File.Exists(_settingsPath);
+            bool show = ReleaseNotes.ShouldShow(_settings.LastSeenVersion, AppInfo.Version, usedBefore);
+            Version previous = ReleaseNotes.ParseVersion(_settings.LastSeenVersion);
+            if (_settings.LastSeenVersion != AppInfo.Version)
+            {
+                _settings.LastSeenVersion = AppInfo.Version;
+                SaveSettings();
+            }
+            if (!show) { _updates.Start(); return; }
+            var w = new System.Windows.Forms.Timer { Interval = 500 };
+            w.Tick += (s, a) =>
+            {
+                w.Stop();
+                w.Dispose();
+                if (IsDisposed) return;
+                ShowWhatsNew(previous, WhatsNewDialog.Mode.AfterUpdate);
+                if (!IsDisposed) _updates.Start();
+            };
+            w.Start();
+        }
+
+        /// <summary>Yeni sürüm bulunduysa menü düğmesinde nokta ve menünün başında "Yeni sürüm var" satırı.</summary>
+        private void RefreshUpdateNotice()
+        {
+            UpdateCandidate a = _updates != null ? _updates.Available : null;
+            _menuButton.Badge = a != null;
+            _updateItem.Visible = a != null;
+            _updateSep.Visible = a != null;
+            if (a != null) _updateItem.Text = "Yeni sürüm var — Hangar " + AppUpdater.Short(a.Version) + "'e güncelle…";
+            _tips.SetToolTip(_menuButton, a != null ? "Menü · yeni Hangar sürümü var" : "Menü");
+        }
+
+        private void ShowWhatsNew(Version previous, WhatsNewDialog.Mode mode)
+        {
+            try
+            {
+                using (var d = new WhatsNewDialog(ReleaseNotes.LoadEmbedded(), previous, mode)) d.ShowDialog(this);
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("sürüm notları", ex); }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -193,6 +250,7 @@ namespace Hangar
                 Theme.Changed -= OnThemeChanged;
                 Application.RemoveMessageFilter(this);
                 _poll.Dispose();
+                if (_updates != null) _updates.Dispose();
                 _menu.Dispose();
                 _cardMenu.Dispose();
                 _tips.Dispose();
@@ -538,12 +596,20 @@ namespace Hangar
         private void BuildMenus()
         {
             _menu.Renderer = new ThemedMenuRenderer();
+            _updateItem.Visible = false;
+            _updateSep.Visible = false;
+            _updateItem.Font = new Font(_menu.Font, FontStyle.Bold);
+            _updateItem.Click += (s, e) => { if (_updates != null) _updates.OfferAvailable(); };
+            _menu.Items.Add(_updateItem);
+            _menu.Items.Add(_updateSep);
             _menu.Items.Add("Uygulama listesini yenile (F5)", null, (s, e) => LoadCatalog(false));
             _menu.Items.Add("Ortak klasörü aç", null, (s, e) => OpenFolder(SafeDir(_settings.CatalogPath), null));
             _menu.Items.Add("Yüklü uygulamaların klasörünü aç", null, (s, e) => OpenFolder(LocalPaths.InstallRoot, null));
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Kayıt klasörünü aç (logs)", null, (s, e) => OpenFolder(ErrorText.LogFolder, null));
             _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add("Güncellemeleri denetle", null, async (s, e) => { if (_updates != null) await _updates.CheckAsync(false, true); });
+            _menu.Items.Add("Sürüm notları", null, (s, e) => ShowWhatsNew(null, WhatsNewDialog.Mode.Menu));
             _menu.Items.Add("Hakkında", null, (s, e) => ShowAbout());
 
             _cardMenu.Renderer = new ThemedMenuRenderer();

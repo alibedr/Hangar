@@ -75,6 +75,23 @@ okunamıyorsa (ne sanal makinedeki ne yerel kopya) uyarı kırmızıdır.
 
 Üst çubuktaki ☀ / ☾ düğmesi koyu ve açık tema arasında geçiş yapar. Seçim saklanır.
 
+## Hangar'ın güncellenmesi
+
+Hangar açılınca ortak klasördeki (`\\18.210.6.81\Hangar`) Hangar'a bakar. Daha yeni bir sürüm varsa **"Hangar X
+hazır"** penceresi çıkar:
+
+- **Güncelle:** yeni sürüm birkaç saniyede kopyalanır, Hangar kapanıp yeni sürümle açılır. Yüklü uygulamalarınız ve
+  ayarlarınız değişmez. İlk açılışta **"Bu sürümde neler yeni"** penceresi bir kez gösterilir.
+- **Şimdi değil:** bu sürümle devam edilir; bir sonraki açılışta yeniden sorulur.
+- **Neler yeni:** güncellemeden önce yeni sürümün notlarını gösterir.
+
+Hangar açık kaldıkça günde bir kez yeniden bakılır; yeni sürüm varsa menü düğmesinde sarı nokta yanar ve menünün başında
+**"Yeni sürüm var"** satırı çıkar. **Menü → Güncellemeleri denetle** ile hemen bakılır, **Menü → Sürüm notları** bu
+sürümün notlarını gösterir.
+
+Güncelleme için Hangar'ı kendi bilgisayarınızdaki bir klasörden (ör. Masaüstü) çalıştırın; ortak klasörden doğrudan
+açılan Hangar güncellenmez. Klasöre yazma izniniz olmalı (Program Files olmamalı).
+
 ## Kayıtlar
 
 `Hangar.exe`'nin yanındaki `logs` klasöründe:

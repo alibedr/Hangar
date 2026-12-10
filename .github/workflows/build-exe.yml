@@ -69,6 +69,8 @@ jobs:
           # Uygulama listesi pakete konmaz: güncellemede kullanıcının apps.json'u ezilmesin. Örnek liste exe'ye gömülüdür;
           # yalnız başvuru için ayrı dosya olarak da eklenir.
           Copy-Item apps.ornek.json $out
+          # Ortak klasördeki sürüm notları: güncelleme penceresindeki "Neler yeni" bunu gösterir (G6)
+          Copy-Item release\SurumNotlari.md $out
           Get-ChildItem -Recurse $out | Select-Object FullName
           Compress-Archive -Path $out -DestinationPath Hangar.zip -Force
 
