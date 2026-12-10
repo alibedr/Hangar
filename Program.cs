@@ -1,0 +1,107 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Hangar
+{
+    internal static class Program
+    {
+        /// <summary>Hangar'ın kendisi de tek kopya çalışır (G1.3): ikinci açılış var olan pencereyi öne getirir.</summary>
+        private const string SingleInstanceName = "Local\\Hangar-tek-kopya";
+
+        [STAThread]
+        private static void Main()
+        {
+            InstallCrashHandlers();
+            bool createdNew;
+            using (var mutex = new Mutex(true, SingleInstanceName, out createdNew))
+            {
+                if (!createdNew)
+                {
+                    BringExistingToFront();
+                    return;
+                }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+
+                // Tema, hiçbir pencere oluşturulmadan önce seçilmeli
+                string settingsPath = SettingsStore.DefaultPath;
+                AppSettings settings = SettingsStore.Load(settingsPath);
+                Theme.Initialize(settings.Theme);
+
+                var launcher = new AppLauncher(new WindowsProcessHost());
+                Application.Run(new MainForm(launcher, settings, settingsPath));
+                GC.KeepAlive(mutex);
+            }
+        }
+
+        private static void BringExistingToFront()
+        {
+            try
+            {
+                var host = new WindowsProcessHost();
+                int self = Process.GetCurrentProcess().Id;
+                foreach (ProcessInfo p in host.FindByPath(Application.ExecutablePath))
+                    if (p.Id != self && host.BringToFront(p.Id)) return;
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("açık Hangar öne getirilemedi", ex); }
+        }
+
+        // ---------- Beklenmeyen hatalar ----------
+
+        private static DateTime _lastCrashNoticeUtc = DateTime.MinValue;
+        private static bool _showingCrashNotice;
+
+        /// <summary>
+        /// Öngörülmemiş hatalar için genel yakalayıcı (Vision'daki gibi): hata yığın iziyle logs\hatalar.log'a yazılır,
+        /// kullanıcıya Türkçe kısa bir pencere gösterilir ve (arayüz hatasıysa) Hangar çalışmaya devam eder.
+        /// </summary>
+        private static void InstallCrashHandlers()
+        {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) => OnUiException(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+            {
+                var ex = e.ExceptionObject as Exception;
+                ErrorText.LogCrash(e.IsTerminating ? "arka plan (Hangar kapanıyor)" : "arka plan", ex);
+                if (e.IsTerminating)
+                {
+                    try
+                    {
+                        MessageBox.Show("Hangar beklenmeyen bir hata nedeniyle kapanmak zorunda.\n\n" +
+                                        (ex != null ? ex.Message + "\n\n" : "") +
+                                        "Ayrıntı şu dosyaya yazıldı:\n" + ErrorText.LogPath,
+                                        "Hangar", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                    catch { }
+                }
+            };
+            // Beklenmeyen görev hataları: yalnız log'a (Hangar'ı kapatmasın)
+            TaskScheduler.UnobservedTaskException += (s, e) =>
+            {
+                ErrorText.LogCrash("gözlenmeyen görev", e.Exception);
+                e.SetObserved();
+            };
+        }
+
+        private static void OnUiException(Exception ex)
+        {
+            ErrorText.LogCrash("arayüz", ex);
+            // Art arda gelen hatalarda pencere yağmuru olmasın: 10 sn içinde yalnız bir pencere, diğerleri yalnız log'a
+            if (_showingCrashNotice || (DateTime.UtcNow - _lastCrashNoticeUtc).TotalSeconds < 10) return;
+            _lastCrashNoticeUtc = DateTime.UtcNow;
+            _showingCrashNotice = true;
+            try
+            {
+                MessageBox.Show("Hangar'da beklenmeyen bir hata oluştu; Hangar çalışmaya devam ediyor.\n\n" +
+                                (ex != null ? ex.Message + "\n\n" : "") +
+                                "Ayrıntı şu dosyaya yazıldı:\n" + ErrorText.LogPath,
+                                "Hangar — beklenmeyen hata", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch { }
+            finally { _showingCrashNotice = false; }
+        }
+    }
+}

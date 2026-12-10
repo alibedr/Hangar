@@ -1,0 +1,27 @@
+# Project Structure
+
+One classic (non-SDK) C# project, `Hangar.csproj`, plus one test project, `HangarTests/HangarTests.csproj`. All
+application source files sit in the repository root (single namespace `Hangar`), as in Vision.
+
+| Path | What it is |
+|---|---|
+| `Program.cs` | Entry point, single instance, crash handlers |
+| `AppInfo.cs` | Name, version, assembly attributes, `InternalsVisibleTo("HangarTests")`; single place for the version |
+| `Models.cs` | `AppEntry`, `AppKind`, JSON contract classes (`AppCatalogJson`, `AppEntryJson`), `AppSettings`, `SettingsStore` |
+| `AppCatalog.cs` | `AppCatalogStore` (locate / read / validate `apps.json`, embedded example), `CatalogLoadResult`, `TextFold` |
+| `ProcessHost.cs` | `IProcessHost`, `ProcessInfo`, `WindowsProcessHost` (P/Invoke) |
+| `AppLauncher.cs` | `AppLauncher`, `LaunchResult` / `LaunchOutcome`, `AppState`, `RunningInstance`, `AppFilter` |
+| `ErrorText.cs` | `ErrorText` (Turkish messages, `hatalar.log`), `ActivityLog` (`islemler.log`) |
+| `Theme.cs`, `Icons.cs` | Colours (dark / light, same as Şalter), fonts, drawing helpers, line icons |
+| `Controls.cs` | `FlatButton`, `SegmentFilter`, `Toast`, `SearchBox`, `ThemedMenuRenderer` |
+| `AppCard.cs` | Application card, `AppIcons` (icon loading, monogram tint) |
+| `RunningPanel.cs` | "Açık uygulamalar" panel |
+| `MainForm.cs` | Main window |
+| `apps.ornek.json` | Example list, embedded as `Hangar.apps.ornek.json` |
+| `Hangar.ico`, `docs/simge.png`, `docs/simge.svg`, `docs/simge-16.svg` | Application icon (all sizes; 16 px is a simplified drawing), PNG embedded as `Hangar.simge.png` for the header |
+| `HangarTests/` | Test runner, `Check`, `FakeProcessHost`, test classes |
+| `.github/workflows/build-exe.yml` | CI: build, test, package, releases |
+| `Yardim/`, `YAPILACAKLAR.md`, `release/` | Turkish documents |
+
+Naming: one main type per file, named after it; small helper types may share a file. Test methods are Turkish,
+`Area_WhatHappens` (`Ac_AcikUygulamaIkinciKezAcilmazOneGetirilir`).

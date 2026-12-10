@@ -1,0 +1,39 @@
+{
+  "uygulamalar": [
+    {
+      "kimlik": "vision",
+      "ad": "Vision",
+      "aciklama": "Donanım kartlarına telnet ile bağlanma, çoklu kart izleme ve kart dosya gezgini.",
+      "tur": "masaustu",
+      "yol": "C:\\Araclar\\Vision\\Vision.exe",
+      "roller": ["herkes"],
+      "maksPencere": 1
+    },
+    {
+      "kimlik": "salter",
+      "ad": "Şalter",
+      "aciklama": "ATEN PDU cihazlarını izleme ve 16 çıkışı uzaktan açıp kapatma (SNMP).",
+      "tur": "masaustu",
+      "yol": "C:\\Araclar\\Salter\\Salter.exe",
+      "roller": ["herkes"],
+      "maksPencere": 1
+    },
+    {
+      "kimlik": "logger",
+      "ad": "Logger",
+      "aciklama": "Kayıt uygulaması.",
+      "tur": "masaustu",
+      "yol": "C:\\Araclar\\Logger\\Logger.exe",
+      "roller": ["herkes"],
+      "maksPencere": 1
+    },
+    {
+      "kimlik": "konfigurasyon-kontrol",
+      "ad": "Konfigürasyon Kontrol",
+      "aciklama": "Web arayüzlü konfigürasyon kontrol uygulaması.",
+      "tur": "web",
+      "adres": "http://konfigurasyon.ornek.local",
+      "roller": ["herkes"]
+    }
+  ]
+}

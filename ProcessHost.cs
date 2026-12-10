@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Hangar
+{
+    /// <summary>Çalışan bir sürecin Hangar için gereken bilgisi.</summary>
+    public sealed class ProcessInfo
+    {
+        public int Id;
+        /// <summary>Sürecin başlama zamanı (yerel saat); okunamadıysa DateTime.MinValue.</summary>
+        public DateTime StartTime;
+
+        public ProcessInfo() { }
+        public ProcessInfo(int id, DateTime startTime) { Id = id; StartTime = startTime; }
+    }
+
+    /// <summary>
+    /// İşletim sistemiyle ilgili işlemler (süreç bulma, başlatma, öne getirme, kapatma, tarayıcı açma). Uygulama mantığı
+    /// (AppLauncher) yalnız bu arayüzü kullanır; testlerde sahtesi (FakeProcessHost) konur. Vision'daki ITransferHost gibi.
+    /// </summary>
+    public interface IProcessHost
+    {
+        bool FileExists(string path);
+        /// <summary>Exe'si tam olarak bu yolda olan çalışan süreçler (Hangar dışından açılanlar dahil).</summary>
+        IList<ProcessInfo> FindByPath(string exePath);
+        /// <summary>Uygulamayı başlatır; başlatılamazsa hata fırlatır (Win32Exception vb.).</summary>
+        ProcessInfo Start(string path, string arguments, string workingDirectory);
+        /// <summary>Sürecin ana penceresini (simge durumundaysa geri açarak) öne getirir. Pencere yoksa false.</summary>
+        bool BringToFront(int processId);
+        /// <summary>Sürecin ana penceresine "kapat" isteği gönderir (kullanıcının X'e basması gibi). Pencere yoksa false.</summary>
+        bool RequestClose(int processId);
+        /// <summary>Adresi varsayılan tarayıcıda açar; açılamazsa hata fırlatır.</summary>
+        void OpenUrl(string url);
+    }
+
+    /// <summary>Gerçek Windows uygulaması.</summary>
+    public sealed class WindowsProcessHost : IProcessHost
+    {
+        public bool FileExists(string path)
+        {
+            return !string.IsNullOrEmpty(path) && File.Exists(path);
+        }
+
+        public IList<ProcessInfo> FindByPath(string exePath)
+        {
+            var list = new List<ProcessInfo>();
+            if (string.IsNullOrEmpty(exePath)) return list;
+            string name = Path.GetFileNameWithoutExtension(exePath);
+            Process[] procs;
+            try { procs = Process.GetProcessesByName(name); }
+            catch (Exception ex) { ErrorText.LogTechnical("süreç listesi alınamadı (" + name + ")", ex); return list; }
+            foreach (Process p in procs)
+            {
+                try
+                {
+                    // Aynı adlı başka bir exe (ör. başka klasördeki eski sürüm) sayılmasın: tam yol karşılaştırılır.
+                    // Yol okunamazsa (korumalı süreç) adın eşleşmesi yeterli sayılır.
+                    string full = QueryImagePath(p.Id);
+                    if (full != null && !SamePath(full, exePath)) continue;
+                    DateTime start = DateTime.MinValue;
+                    try { start = p.StartTime; } catch { }
+                    list.Add(new ProcessInfo(p.Id, start));
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+            return list;
+        }
+
+        public ProcessInfo Start(string path, string arguments, string workingDirectory)
+        {
+            var psi = new ProcessStartInfo(path)
+            {
+                Arguments = arguments ?? "",
+                UseShellExecute = true,
+                WorkingDirectory = !string.IsNullOrEmpty(workingDirectory) ? workingDirectory : (Path.GetDirectoryName(path) ?? ""),
+            };
+            using (Process p = Process.Start(psi))
+            {
+                if (p == null) return new ProcessInfo(0, DateTime.Now);
+                DateTime start = DateTime.Now;
+                try { start = p.StartTime; } catch { }
+                return new ProcessInfo(p.Id, start);
+            }
+        }
+
+        public bool BringToFront(int processId)
+        {
+            IntPtr h = MainWindow(processId);
+            if (h == IntPtr.Zero) return false;
+            if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+            else ShowWindow(h, SW_SHOW);
+            // Hangar o an öndeki pencere olduğu için (kullanıcı tıkladı) Windows öne getirmeye izin verir
+            return SetForegroundWindow(h);
+        }
+
+        public bool RequestClose(int processId)
+        {
+            try
+            {
+                using (Process p = Process.GetProcessById(processId))
+                    return p.CloseMainWindow();
+            }
+            catch (ArgumentException) { return false; }          // süreç bu arada kapanmış
+            catch (InvalidOperationException) { return false; }  // süreç kapatılırken çıktı
+        }
+
+        public void OpenUrl(string url)
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+
+        private static IntPtr MainWindow(int processId)
+        {
+            try
+            {
+                using (Process p = Process.GetProcessById(processId))
+                {
+                    p.Refresh();
+                    return p.MainWindowHandle;
+                }
+            }
+            catch (ArgumentException) { return IntPtr.Zero; }
+            catch (InvalidOperationException) { return IntPtr.Zero; }
+        }
+
+        internal static bool SamePath(string a, string b)
+        {
+            try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+        }
+
+        /// <summary>
+        /// Sürecin exe yolu. Process.MainModule 32/64 bit farkında ve yetki eksikliğinde hata verdiği için
+        /// QueryFullProcessImageName kullanılır (yalnız "sınırlı sorgu" izni ister).
+        /// </summary>
+        private static string QueryImagePath(int processId)
+        {
+            IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                var sb = new StringBuilder(1024);
+                int size = sb.Capacity;
+                return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString(0, size) : null;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        private const int SW_SHOW = 5;
+        private const int SW_RESTORE = 9;
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder exeName, ref int size);
+    }
+}

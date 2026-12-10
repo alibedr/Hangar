@@ -1,0 +1,18 @@
+# Decision Record
+
+Key technical and product decisions, why they were made, and what was rejected. Details are in
+[`../../Yardim/Gereksinimler.md`](../../Yardim/Gereksinimler.md); rejected requests are also in "Yapılmayacaklar" in
+[`../../YAPILACAKLAR.md`](../../YAPILACAKLAR.md). Before proposing something that contradicts an entry, read its source
+and explain what changed.
+
+| # | Decision | Reason | Rejected | Source |
+|---|---|---|---|---|
+| D1 | Hangar is a launcher (hub); applications stay separate programs, started as their own processes | Apps are written in Qt C++, Python, C#, web; merging them breaks independent releases; a crash in one must not affect others; Vision stays untouched | Putting everything into Vision; one monolithic UI | Session decision 09.12.2026 |
+| D2 | One window per application by default (`maksPencere` = 1); detection by exe path also finds instances started outside Hangar | Two copies of a device-controlling app (e.g. Şalter) could send conflicting commands; users also start apps from desktop shortcuts | Second click opens a second copy; tracking only Hangar's own PIDs | Session decision 10.12.2026 |
+| D3 | Second window only via right-click → "Yeni pencere aç" when `maksPencere` > 1 | Accidental double-clicks must not open copies; fewer buttons | "+" button on every card; repeated click opens another copy | Design review 10.12.2026 |
+| D4 | Applications open in their own windows; tabs inside Hangar later (web first) | Embedding foreign native windows (Qt, WPF, Python) is fragile: focus, resize, shutdown | Embedding all apps in tabs in v1 | Session decision 10.12.2026 |
+| D5 | Application list in `apps.json` (Turkish ASCII keys), exe folder first, then `%APPDATA%\Hangar` | Adding an app needs no rebuild; a shared list can sit next to a shared exe | Hard-coded list; XML | Session decision 09–10.12.2026 |
+| D6 | Login (SSO) and role-based visibility postponed; `roller` field already stored | Keep the first version small | — | Session decision 10.12.2026 |
+| D7 | C# WinForms, .NET Framework 4.6.1, no packages — same stack and habits as Vision | One team style; builds in the closed network with VS 2019 | WPF / Qt hub; Newtonsoft.Json | Session decision 10.12.2026 |
+| D8 | No DI container; constructor injection with interfaces where tests need fakes | Same as Vision; the app is small | DI framework | Vision conventions |
+| D9 | Name "Hangar", icon: bordo H monogram on a radar screen, mid size | Product owner's choice from the design study; legible at 24 px; 16 px uses a simplified drawing | Kavşak, Liman, Kapı, Meydan; other concepts and colours | Design study 10.12.2026 |
