@@ -23,6 +23,8 @@ namespace HangarTests
         public readonly List<string> Started = new List<string>();
         /// <summary>Penceresi olmayan (tepside / gizli / yardımcı) süreçler.</summary>
         public readonly HashSet<int> Windowless = new HashSet<int>();
+        /// <summary>Görünür penceresi olmayan ama gizli ana penceresi geri açılabilen süreçler (bildirim alanındaki uygulama).</summary>
+        public readonly HashSet<int> RestorableHidden = new HashSet<int>();
         /// <summary>Exe yolu okunamayan (korumalı) süreçler.</summary>
         public readonly HashSet<int> HiddenPath = new HashSet<int>();
         /// <summary>
@@ -86,7 +88,7 @@ namespace HangarTests
             {
                 Exit(p.Id);                        // başlatıcı kapandı
                 _clock = _clock.AddSeconds(1);
-                Add(spawned, true);                // asıl program açıldı
+                if (spawned != null) Add(spawned, true);   // asıl program açıldı (null: hiçbir şey açmadan kapandı)
             }
             return result;
         }
@@ -101,7 +103,7 @@ namespace HangarTests
 
         public bool BringToFront(int processId)
         {
-            if (Windowless.Contains(processId)) return false;
+            if (Windowless.Contains(processId) && !RestorableHidden.Contains(processId)) return false;
             if (!_procs.Any(p => p.Id == processId)) return false;
             Fronted.Add(processId);
             return true;

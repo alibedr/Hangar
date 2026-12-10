@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 namespace Hangar
 {
@@ -125,6 +127,40 @@ namespace Hangar
                 (int)(a.R + (b.R - a.R) * t),
                 (int)(a.G + (b.G - a.G) * t),
                 (int)(a.B + (b.B - a.B) * t));
+        }
+
+        // ---------- Pencere çerçevesi (başlık çubuğu) ----------
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        /// <summary>
+        /// Başlık çubuğunu temaya uydurur (Vision'daki ApplyDarkTitleBar gibi): koyu temada koyu çerçeve (Windows 10 1809+,
+        /// öznitelik 20; eski yapılarda 19). Windows 11'de ayrıca başlık rengi üst çubukla aynı yapılır. Desteklenmiyorsa
+        /// sessizce geçer. Pencerenin tutamacı oluştuktan sonra ve her tema değişiminde çağrılır.
+        /// </summary>
+        public static void ApplyTitleBar(Form form)
+        {
+            if (form == null || !form.IsHandleCreated) return;
+            try
+            {
+                int on = Mode == ThemeMode.Dark ? 1 : 0;
+                if (DwmSetWindowAttribute(form.Handle, 20, ref on, sizeof(int)) != 0)
+                    DwmSetWindowAttribute(form.Handle, 19, ref on, sizeof(int));
+                int caption = ColorRef(Panel);
+                DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));   // DWMWA_CAPTION_COLOR (Windows 11)
+                int text = ColorRef(Text);
+                DwmSetWindowAttribute(form.Handle, 36, ref text, sizeof(int));      // DWMWA_TEXT_COLOR (Windows 11)
+                int border = ColorRef(Line);
+                DwmSetWindowAttribute(form.Handle, 34, ref border, sizeof(int));    // DWMWA_BORDER_COLOR (Windows 11)
+            }
+            catch { }
+        }
+
+        /// <summary>Windows COLORREF (0x00BBGGRR).</summary>
+        private static int ColorRef(Color c)
+        {
+            return c.R | (c.G << 8) | (c.B << 16);
         }
 
         private static Color Hex(string rgb)

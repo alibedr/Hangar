@@ -340,6 +340,54 @@ namespace HangarTests
             Check.Equal(0, l.CheckPendingLaunches(DateTime.UtcNow + AppLauncher.DiagnoseAfter).Count, "bulundu: teşhis yok");
         }
 
+        [Test]
+        public void ArkaPlan_BildirimAlanindakiUygulamaAcikGorunurVeOneGelir()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("izleyici");
+            host.AddFile(app.Path);
+            ProcessInfo p = host.AddProcess(app.Path, false);   // X ile bildirim alanına küçültülmüş
+            host.RestorableHidden.Add(p.Id);
+            AppState st = l.Snapshot(new[] { app }).Single();
+            Check.True(st.IsOpen, "arka planda da açık sayılmalı");
+            Check.True(st.InBackground, "arka planda işaretli");
+            Check.True(st.Instances.Single().InBackground, "kopya da arka planda");
+            LaunchResult r = l.Activate(app);
+            Check.Equal(LaunchOutcome.BroughtToFront, r.Outcome, "gizli pencere geri açılır");
+            Check.True(r.Message.Contains("arka plandan"), "mesaj: " + r.Message);
+            Check.Equal(0, host.Started.Count, "yeni kopya açılmamalı");
+        }
+
+        [Test]
+        public void ArkaPlan_PenceresiAcilamazsaSimgeyiSoyler()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("izleyici");
+            host.AddFile(app.Path);
+            ProcessInfo p = host.AddProcess(app.Path, false);
+            LaunchResult r = l.Activate(app);
+            Check.Equal(LaunchOutcome.NoWindow, r.Outcome, "sonuç");
+            Check.True(r.Message.Contains("görev çubuğunun sağındaki"), "kullanıcıya nereden açacağı söylenmeli: " + r.Message);
+            LaunchResult c = l.RequestClose(app, p.Id);
+            Check.True(c.IsError && c.Message.Contains("görev çubuğunun sağındaki"), "kapatma da yönlendirmeli: " + c.Message);
+        }
+
+        [Test]
+        public void Tani_AyniAdlaBaskaKonumdanAcikOlaniSoyler()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("izleyici");
+            host.AddFile(app.Path);
+            host.AddProcess(@"C:\Program Files\Izleyici\izleyici.exe", true);   // Windows açılışında başlamış
+            host.LauncherSpawns[app.Path] = null;                                  // yeni kopya kendini kapatır
+            l.Activate(app);
+            IList<string> msgs = l.CheckPendingLaunches(DateTime.UtcNow + AppLauncher.DiagnoseAfter);
+            Check.True(msgs.Single().Contains(@"Aynı adla başka bir konumdan çalışan: izleyici (C:\Program Files\Izleyici\izleyici.exe)"), msgs.Single());
+        }
+
         private static AppEntry Managed(string id)
         {
             AppEntry a = Apps.Desktop(id, @"C:\Yerel\Uygulamalar\" + id + @"\" + id + ".exe");

@@ -181,7 +181,7 @@ namespace Hangar
                 get
                 {
                     string since = _item.Instance.StartTime == DateTime.MinValue ? "açık" : _item.Instance.StartTime.ToString("HH:mm") + "'den beri";
-                    return since + (_item.Instance.FromHangar ? "" : " · Hangar dışında açıldı");
+                    return since + (_item.Instance.InBackground ? " · arka planda" : "") + (_item.Instance.FromHangar ? "" : " · Hangar dışında açıldı");
                 }
             }
 

@@ -112,6 +112,9 @@ namespace Hangar
         public bool BringToFront(int processId)
         {
             IntPtr h = MainWindow(processId);
+            // Görünür penceresi yoksa: X ile bildirim alanına (görev çubuğunun sağı) küçülmüş uygulamanın gizli ana
+            // penceresi aranır ve yeniden gösterilir (G3.7)
+            if (h == IntPtr.Zero) h = HiddenMainWindow(processId);
             if (h == IntPtr.Zero) return false;
             if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
             else ShowWindow(h, SW_SHOW);
@@ -148,6 +151,41 @@ namespace Hangar
             catch (ArgumentException) { return IntPtr.Zero; }
             catch (InvalidOperationException) { return IntPtr.Zero; }
         }
+
+        /// <summary>
+        /// Sürecin gizlenmiş ana penceresi: sahibi olmayan, başlığı ve başlık çubuğu (WS_CAPTION) olan üst düzey pencere.
+        /// .NET / GDI+ / IME gibi yardımcı pencerelerin başlık çubuğu olmadığı için seçilmez. Bulunamazsa IntPtr.Zero.
+        /// </summary>
+        private static IntPtr HiddenMainWindow(int processId)
+        {
+            IntPtr found = IntPtr.Zero;
+            try
+            {
+                EnumWindows((h, l) =>
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (pid != (uint)processId) return true;
+                    if (GetWindow(h, GW_OWNER) != IntPtr.Zero) return true;
+                    if (GetWindowTextLength(h) == 0) return true;
+                    if ((GetWindowLong(h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return true;
+                    found = h;
+                    return false;
+                }, IntPtr.Zero);
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("gizli pencere aranamadı (" + processId + ")", ex); }
+            return found;
+        }
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+        private const uint GW_OWNER = 4;
+        private const int GWL_STYLE = -16;
+        private const int WS_CAPTION = 0x00C00000;
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+        [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextLength(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int index);
 
         internal static bool SamePath(string a, string b)
         {

@@ -35,7 +35,9 @@ Uygulamalar Hangar'ın içinde çalışmaz; Hangar onları kendi pencerelerinde 
 - Uygulama zaten açıksa düğmede **Öne getir** yazar: yeni kopya açılmaz, açık olan pencere öne gelir (simge durumundaysa
   geri açılır).
 - Uygulamayı masaüstü kısayolundan ya da başka bir yoldan açtıysanız Hangar bunu da görür; yine ikinci kopya açmaz.
-- Uygulama açık ama penceresi bulunamıyorsa (bildirim alanına küçültülmüş olabilir) Hangar uyarır ve yeni kopya açmaz.
+- X'e basınca kapanmayıp görev çubuğunun sağında (bildirim alanında) çalışmaya devam eden uygulamalar kartta
+  **Açık · arka planda** görünür. **Öne getir** penceresini yeniden açar; açamazsa Hangar uygulamayı görev çubuğunun
+  sağındaki simgesinden açmanızı söyler. Yeni kopya açılmaz.
 - Web uygulamaları varsayılan tarayıcıda açılır.
 
 Kartın sağ tık menüsünde:

@@ -27,7 +27,8 @@ C# 7.3 on .NET Framework 4.6.1, in a conservative subset:
 - All UI text and messages are Turkish, short and cause-oriented. Exceptions are translated with
   `ErrorText.DescribeStart`; technical detail goes to `ErrorText.LogTechnical` (`logs\hatalar.log`).
 - Prefer fewer buttons; destructive actions ask with the safe choice as default (closing an application defaults to
-  "Hayır").
+  "Vazgeç"). Use `ThemedDialog.Confirm` / `Info`, never `MessageBox` (except the crash handlers in `Program`), and call
+  `Theme.ApplyTitleBar` in every new form's `OnHandleCreated`.
 
 ## Structure
 

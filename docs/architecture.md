@@ -61,7 +61,13 @@ If an app started by Hangar is still not found after 8 s, `CheckPendingLaunches`
 the launch (name and path) to `logs\islemler.log`, so the right `surecAdlari` entry can be added.
 
 Bring to front: newest window first, then the others; restore if minimised, `SetForegroundWindow` (allowed because
-Hangar is the foreground window when the user clicks).
+Hangar is the foreground window when the user clicks). An app hidden to the notification area (X hides the window,
+process keeps running) has no visible main window: it is shown as "arka planda" (`RunningInstance.InBackground`), and
+`WindowsProcessHost.HiddenMainWindow` looks for its hidden top-level window (no owner, has a title and `WS_CAPTION`) and
+shows it again (G3.7).
+
+All questions and information windows use `ThemedDialog` (themed, safe default), and every form calls
+`Theme.ApplyTitleBar` so the Windows title bar follows the theme (G4.6).
 
 ## Install model (G5)
 

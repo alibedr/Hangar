@@ -50,6 +50,8 @@ namespace Hangar
         public DateTime StartTime;
         /// <summary>Hangar başlattıysa true; masaüstü kısayolu vb. ile Hangar dışından açıldıysa false (G3.3).</summary>
         public bool FromHangar;
+        /// <summary>Görünür penceresi yok: X ile bildirim alanına küçülmüş ya da açılmakta (G3.7).</summary>
+        public bool InBackground;
     }
 
     /// <summary>Bir uygulama ve o anki çalışan kopyaları.</summary>
@@ -61,6 +63,8 @@ namespace Hangar
         public bool Installed = true;
 
         public bool IsOpen { get { return Instances.Count > 0; } }
+        /// <summary>Açık ama hiçbir penceresi görünmüyor (bildirim alanında çalışıyor).</summary>
+        public bool InBackground { get { return Instances.Count > 0 && Instances.All(i => i.InBackground); } }
         /// <summary>Başka pencere açılabilir mi (maksPencere sınırı).</summary>
         public bool CanOpenAnother { get { return App.Kind == AppKind.Web || (Installed && Instances.Count < App.MaxInstances); } }
     }
@@ -116,9 +120,9 @@ namespace Hangar
                 // En son açılan pencere öne getirilir; olmazsa sıradaki denenir
                 foreach (RunningInstance target in running)
                     if (_host.BringToFront(target.ProcessId))
-                        return Log(app, new LaunchResult(LaunchOutcome.BroughtToFront, app.Name + " zaten açık, öne getirildi", target.ProcessId));
-                return Log(app, new LaunchResult(LaunchOutcome.NoWindow,
-                    app.Name + " çalışıyor ama penceresi bulunamadı (simge durumunda ya da bildirim alanında olabilir)", running[0].ProcessId));
+                        return Log(app, new LaunchResult(LaunchOutcome.BroughtToFront,
+                            app.Name + (target.InBackground ? " arka plandan öne getirildi" : " zaten açık, öne getirildi"), target.ProcessId));
+                return Log(app, new LaunchResult(LaunchOutcome.NoWindow, NoWindowText(app), running[0].ProcessId));
             }
             return StartProcess(app);
         }
@@ -152,7 +156,12 @@ namespace Hangar
         {
             if (_host.BringToFront(processId))
                 return new LaunchResult(LaunchOutcome.BroughtToFront, app.Name + " öne getirildi", processId);
-            return Log(app, new LaunchResult(LaunchOutcome.NoWindow, app.Name + " penceresi bulunamadı", processId));
+            return Log(app, new LaunchResult(LaunchOutcome.NoWindow, NoWindowText(app), processId));
+        }
+
+        private static string NoWindowText(AppEntry app)
+        {
+            return app.Name + " arka planda çalışıyor ama penceresi açılamadı; görev çubuğunun sağındaki simgesinden açın";
         }
 
         /// <summary>Kapatma isteği gönderir (uygulama kaydedilmemiş iş için kendisi sorabilir).</summary>
@@ -163,7 +172,8 @@ namespace Hangar
                 ActivityLog.Write(app.Name, "kapatma istendi (süreç " + processId + ")");
                 return new LaunchResult(LaunchOutcome.Started, app.Name + " kapatılıyor", processId);
             }
-            return Log(app, new LaunchResult(LaunchOutcome.NoWindow, app.Name + " penceresi bulunamadı; kapatılamadı", processId));
+            return Log(app, new LaunchResult(LaunchOutcome.NoWindow,
+                app.Name + " arka planda çalışıyor; kapatmak için görev çubuğunun sağındaki simgesini kullanın", processId));
         }
 
         /// <summary>Uygulamanın çalışan kopyaları (pencereleri), en son açılan önce.</summary>
@@ -256,6 +266,7 @@ namespace Hangar
                         StartTime = p.StartTime,
                         FromHangar = _startedByHangar.ContainsKey(p.Id) ||
                                      (hasLaunch && p.StartTime >= launch.AddSeconds(-1) && p.StartTime <= launch + LaunchWindow),
+                        InBackground = !p.HasWindow,
                     })
                     .ToList();
             }
@@ -279,16 +290,23 @@ namespace Hangar
             {
                 if (FindInstances(c.App).Count > 0) continue;
                 var fresh = new List<string>();
+                var sameName = new List<string>();
+                string exeName = System.IO.Path.GetFileNameWithoutExtension(c.App.Path ?? "");
                 foreach (ProcessInfo p in ListAll())
                 {
+                    if (NameIs(p.Name, exeName)) sameName.Add(p.Name + " (" + (p.ImagePath ?? "yol okunamadı") + ")");
                     ProcessInfo q = Copy(p);
                     try { _host.FillDetails(q); } catch { continue; }
                     if (q.StartTime >= c.Launch.AddSeconds(-2))
                         fresh.Add(q.Name + " (" + (q.ImagePath ?? "yol okunamadı") + ")");
                 }
                 string text = "başlatıldı ama çalışan süreci bulunamadı (exe başka bir programı açıp kapanmış olabilir). " +
-                              "Başlatmadan sonra açılan süreçler: " + (fresh.Count == 0 ? "yok" : string.Join("; ", fresh.Take(20))) +
-                              ". Uygulamanın süreci bunlardan biriyse apps.json'da \"surecAdlari\" alanına yazın.";
+                              "Başlatmadan sonra açılan süreçler: " + (fresh.Count == 0 ? "yok" : string.Join("; ", fresh.Take(20))) + ". " +
+                              (sameName.Count > 0
+                                  ? "Aynı adla başka bir konumdan çalışan: " + string.Join("; ", sameName.Take(5)) +
+                                    " (uygulama zaten açıkken yeni kopya kendini kapatmış olabilir; ör. Windows açılışında başlayan uygulama). "
+                                  : "") +
+                              "Uygulamanın süreci bunlardan biriyse apps.json'da \"surecAdlari\" alanına yazın.";
                 ActivityLog.Write(c.App.Name, text);
                 written.Add(c.App.Name + ": " + text);
             }

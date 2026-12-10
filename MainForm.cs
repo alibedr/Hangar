@@ -157,6 +157,12 @@ namespace Hangar
 
         // ---------- Açılış / kapanış ----------
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.ApplyTitleBar(this);   // en üstteki pencere çerçevesi de temaya uysun (G4.6)
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
@@ -168,9 +174,8 @@ namespace Hangar
         {
             if (_installs.Count > 0)
             {
-                var answer = MessageBox.Show(this, "Süren bir yükleme var. Yükleme iptal edilip Hangar kapatılsın mı?",
-                    AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-                if (answer != DialogResult.Yes) { e.Cancel = true; return; }
+                if (!ThemedDialog.Confirm(this, "Yükleme sürüyor", "Yükleme iptal edilip Hangar kapatılsın mı?", "İptal et ve kapat", "Vazgeç", true))
+                { e.Cancel = true; return; }
                 foreach (CancellationTokenSource c in _installs.Values) c.Cancel();
             }
             _poll.Stop();
@@ -337,8 +342,7 @@ namespace Hangar
             if (_catalog.FromCache && _catalog.RemoteError != null) lines.Add(_catalog.RemoteError);
             lines.AddRange(_catalog.Problems.Select(p => "• " + p));
             string text = string.Join(Environment.NewLine, lines);
-            MessageBox.Show(this, text + Environment.NewLine + Environment.NewLine + "Dosya: " + _catalog.Path,
-                AppInfo.Name + " — uygulama listesi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ThemedDialog.Info(this, AppInfo.Name + " — uygulama listesi", "Uygulama listesi", text + Environment.NewLine + Environment.NewLine + "Dosya: " + _catalog.Path);
         }
 
         // ---------- Durum ----------
@@ -445,11 +449,9 @@ namespace Hangar
                 _toast.ShowMessage(app.Name + " açık; kaldırmadan önce kapatın", true);
                 return;
             }
-            var answer = MessageBox.Show(this,
-                app.Name + " bu bilgisayardan kaldırılsın mı?" + Environment.NewLine + Environment.NewLine +
-                "Yalnız yerel kopya silinir; uygulamanın ayarları ve ortak klasördeki asıl dosyalar kalır. İstediğiniz zaman yeniden yükleyebilirsiniz.",
-                AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
+            if (!ThemedDialog.Confirm(this, app.Name + " bu bilgisayardan kaldırılsın mı?",
+                "Yalnız bu bilgisayardaki kopya silinir; uygulamanın ayarları ve ortak klasördeki asıl dosyalar kalır. " +
+                "İstediğiniz zaman yeniden yükleyebilirsiniz.", "Kaldır", "Vazgeç", true)) return;
             InstallResult r = AppInstaller.Uninstall(app);
             _toast.ShowMessage(r.Message, !r.Ok);
             RefreshState();
@@ -463,11 +465,8 @@ namespace Hangar
 
         private void CloseApp(AppEntry app, int processId)
         {
-            var answer = MessageBox.Show(this,
-                app.Name + " kapatılsın mı?" + Environment.NewLine + Environment.NewLine +
-                "Uygulamaya \"kapat\" isteği gönderilir; kaydedilmemiş bir iş varsa uygulama size soracaktır.",
-                AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
+            if (!ThemedDialog.Confirm(this, app.Name + " kapatılsın mı?",
+                "Uygulamaya \"kapat\" isteği gönderilir; kaydedilmemiş bir iş varsa uygulama size soracaktır.", "Kapat", "Vazgeç", true)) return;
             ShowResult(_launcher.RequestClose(app, processId));
         }
 
@@ -547,13 +546,12 @@ namespace Hangar
 
         private void ShowAbout()
         {
-            MessageBox.Show(this, AppInfo.Name + " v" + AppInfo.Version + " — " + AppInfo.Tagline + Environment.NewLine +
+            ThemedDialog.Info(this, "Hakkında", AppInfo.Name + " v" + AppInfo.Version + " — " + AppInfo.Tagline,
                 "Şirket içi uygulamaları tek yerden açar." + Environment.NewLine + Environment.NewLine +
                 "Ana uygulama listesi: " + _settings.CatalogPath + Environment.NewLine +
                 "Yüklenen uygulamalar: " + LocalPaths.InstallRoot + Environment.NewLine +
                 "Ayarlar: " + _settingsPath + Environment.NewLine +
-                "Kayıtlar: " + ErrorText.LogFolder + Environment.NewLine + Environment.NewLine + AppInfo.Copyright,
-                "Hakkında", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                "Kayıtlar: " + ErrorText.LogFolder + Environment.NewLine + Environment.NewLine + AppInfo.Copyright);
         }
 
         // ---------- Tema ve yerleşim ----------
@@ -589,6 +587,7 @@ namespace Hangar
             _themeButton.Label = dark ? "Açık temaya geç" : "Koyu temaya geç";
             _tips.SetToolTip(_themeButton, _themeButton.Label);
             UpdateBanner();
+            Theme.ApplyTitleBar(this);
             InvalidateAll(this);
         }
 

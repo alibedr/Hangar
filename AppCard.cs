@@ -54,7 +54,8 @@ namespace Hangar
             get { return _state; }
             set
             {
-                bool changed = _state == null || value == null || _state.Instances.Count != value.Instances.Count || _state.Installed != value.Installed;
+                bool changed = _state == null || value == null || _state.Instances.Count != value.Instances.Count ||
+                               _state.Installed != value.Installed || _state.InBackground != value.InBackground;
                 _state = value;
                 if (changed) { UpdateButton(); Invalidate(); }
             }
@@ -167,7 +168,7 @@ namespace Hangar
             else if (open)
             {
                 int n = _state.Instances.Count;
-                chip = n > 1 ? "Açık · " + n + " pencere" : "Açık";
+                chip = _state.InBackground ? "Açık · arka planda" : (n > 1 ? "Açık · " + n + " pencere" : "Açık");
                 chipFg = Theme.On; chipBg = Theme.OnBg;
             }
             else { chip = "Kapalı"; chipFg = Theme.Off; chipBg = Theme.OffBg; }
