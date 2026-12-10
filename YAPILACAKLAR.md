@@ -19,13 +19,37 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
-### Güncelleme (ertelendi)
+### Uygulama güncellemesi
 
-- [ ] **Ortak klasördeki yeni sürümün yerele alınması:** Kartta "Güncelleme var", açık uygulamada önce kapatma, geçici
-  klasörle güvenli değiştirme, bir önceki sürüme geri dönme. Hangar'ın tek güncelleyici olması öneriliyor (Qt / Python
-  uygulamalarının kendi güncelleyicisi yok); Vision şimdilik kendi güncelleyicisini kullanır, ileride güncelleme klasörü
-  boşaltılıp Hangar'a bırakılabilir.
-  - *Kaynak:* Ali Bedir · 10.12.2026 — "Şu an için güncelleme kısmına girmeyelim."
+- [ ] **Yeni sürümü bulma:** Yüklü uygulamanın yerel exe'sinin sürümü ortak klasördekiyle karşılaştırılır; ortak
+  klasördeki daha yüksekse "Güncelleme var" bildirimi verilir. Exe'de sürüm bilgisi yoksa dosya değişme tarihine
+  bakılır: yerel kopyanın tarihi ortak klasördekinden eskiyse güncelleme bildirilir.
+- [ ] **Arka planda bulunursa:** Hangar arka planda (bildirim alanında) çalışırken yeni sürüm bulursa ana ekrana gelir
+  ve güncelleme uyarısını gösterir.
+- [ ] **Güvenli güncelleme ve geri dönme:** Güncellemede eski sürüm yedek olarak saklanır. Yeni sürümde sorun çıkarsa
+  kullanıcı eski sürümü yükleyip onunla devam edebilir. Açık uygulama önce kapatılır; kopyalama geçici klasörle yapılır.
+- Hangar'ın tek güncelleyici olması öneriliyor (Qt / Python uygulamalarının kendi güncelleyicisi yok); Vision şimdilik
+  kendi güncelleyicisini kullanır.
+  - *Kaynak:* Ali Bedir · 10.12.2026
+
+### Hangar'ın arka planda çalışması
+
+- [ ] Hangar penceresi X ile kapatılınca Hangar kapanmaz; bildirim alanına (görev çubuğunun sağı, gizli simgeler) iner
+  ve çalışmaya devam eder (açık uygulamaları izler, güncellemeleri denetler). Simgesinden yeniden açılır, simgenin
+  menüsünden tamamen kapatılır.
+  - *Kaynak:* Ali Bedir · 10.12.2026
+
+### Bağlantısız bilgisayarlar için taşınabilir paket
+
+- [ ] **Pakete aktarma:** Bağlı bilgisayarda Menü → "Yüklü uygulamaları pakete aktar…". Açılan ekranda yüklü
+  uygulamalar onay kutularıyla listelenir ve her birinin dosya boyutu (ve seçilenlerin toplamı) gösterilir. Yalnız
+  işaretlenenler pakete konur; böylece uygulama sayısı artınca herkes yalnız ihtiyacı olanları taşır. Pakette Hangar.exe,
+  seçilen uygulamaların klasörleri ve onların listesi bulunur (bir klasör ya da zip, ör. USB belleğe).
+- [ ] **Paketten yükleme:** Bağlantısız bilgisayarda paketteki Hangar.exe açılır; Hangar ortak klasöre ulaşamaz ama
+  yanındaki paketi görür ve "Bu paketteki N uygulama yüklensin mi?" diye sorar; tek tıkla yükler. Sonradan gelen yeni
+  paketteki yeni ya da daha güncel uygulamalar için aynı soru yeniden çıkar.
+  - *Kaynak:* Ali Bedir · 10.12.2026 — "Hiçbir yerle bağlantısı olmayan bir bilgisayara Hangar'ı koydum, aynı şeyleri
+    kullanabilmek istiyorum."
 
 ### Giriş ve yetki (sonraki sürüm)
 
