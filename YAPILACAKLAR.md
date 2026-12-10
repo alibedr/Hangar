@@ -19,6 +19,15 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
+### Güncelleme (ertelendi)
+
+- [ ] **Ortak klasördeki yeni sürümün yerele alınması:** Kartta "Güncelleme var", açık uygulamada önce kapatma, geçici
+  klasörle güvenli değiştirme, bir önceki sürüme geri dönme. Hangar'ın tek güncelleyici olması öneriliyor (Qt / Python
+  uygulamalarının kendi güncelleyicisi yok); Vision şimdilik kendi güncelleyicisini kullanır, ileride güncelleme klasörü
+  boşaltılıp Hangar'a bırakılabilir.
+  - *Kaynak:* Ali Bedir · 10.12.2026 — "Şu an için güncelleme kısmına girmeyelim."
+- [ ] **Hangar'ın kendini güncellemesi** (ortak klasördeki Hangar.exe'den).
+
 ### Giriş ve yetki (sonraki sürüm)
 
 - [ ] **Tek giriş (SSO):** Hangar'da bir kez giriş, uygulamalara kullanıcı bilgisinin aktarılması (komut satırı değil;
@@ -35,11 +44,21 @@ _Şu an yok._
 
 ## Fikirler
 
-- Çok uygulama olursa kategoriler ve "son açılanlar" bölümü.
-- Ortak tema dosyası (renkler tek yerde; Qt / Python / C# / web uygulamaları aynı renkleri kullanır).
+Yol haritası (10.12.2026 görüşmesi), önem sırasıyla:
+
+1. **Dağıtım:** güncelleme ve geri alma, uygulama başına sürüm notları ("bu sürümde neler yeni"), deneme kanalı,
+   kopyalanan dosyaların bütünlük kontrolü.
+2. **Kimlik ve yetki:** tek giriş, rol bazlı liste (yukarıda).
+3. **Merkezi yönetim:** JSON yerine küçük bir Hangar sunucusu ve web yönetim sayfası; kim hangi sürümü kullanıyor.
+4. **Entegrasyon:** ortak tema dosyası, uygulamalardan Hangar'a bildirim, uygulamalar arası geçiş (ör. Vision'dan
+   Şalter'e), "Sorun bildir" ile logları paketleme.
+5. **Günlük kullanım:** favoriler / son açılanlar / kategoriler, sistem tepsisi ve Windows'la açılma, kısayol tuşuyla
+   çağırıp adla açma, web uygulamaları için sekmeler.
+
+Diğer:
+
 - Python gibi yorumlayıcıyla başlatılan uygulamalar için tanıma (komut satırına bakarak); şimdilik bu tür araçların
   kendi exe'si olarak paketlenmesi öneriliyor.
-- Hangar'ın kendini güncellemesi (Vision'daki ağ klasörü yöntemiyle).
 
 ## Yapılmayacaklar
 

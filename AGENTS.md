@@ -21,6 +21,9 @@ This file holds the project rules for any AI assistant. Details live in [`docs/`
 
 - Hangar never hosts or embeds another application's window (decision D1). It starts processes, finds them by exe
   path and brings their window to the front.
+- Shared applications (`klasor` + `exe`) always run from the local copy in `%LOCALAPPDATA%\Hangar\Uygulamalar`, never
+  from the share (D10). Installs copy into a temporary folder and swap at the end; never leave a half copy.
+- The main list lives on the VM; the local copy is only a fallback (D11). No automatic updates yet (D12).
 - One window per application by default (`maksPencere` = 1). Detection is by exe path and also covers instances started
   outside Hangar (D2).
 - All operating-system access goes through `IProcessHost`; logic lives in `AppLauncher`, `AppCatalogStore`, `AppFilter`

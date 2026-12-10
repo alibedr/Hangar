@@ -6,26 +6,27 @@ Bu klasörde Hangar'ın yalnız **güncel sürümünün** notları bulunur.
 
 ## Kurulum
 
-1. `Hangar` klasörünü bütün olarak istediğiniz yere kopyalayın.
+1. `\\18.210.6.81\Hangar` klasöründeki `Hangar` klasörünü bütün olarak kendi bilgisayarınıza kopyalayın.
 2. `Hangar.exe`'yi çalıştırın. Kurulum gerekmez.
-3. İlk açılışta örnek bir uygulama listesi oluşturulur; **Menü (⋯) → Uygulama listesini düzenle** ile kendi
-   uygulamalarınızın yollarını yazın ve **F5**'e basın.
-
-Herkesin aynı listeyi görmesi için `apps.json` dosyasını `Hangar.exe`'nin yanına koyabilirsiniz.
+3. Kullanmak istediğiniz uygulamaların kartında **Yükle**'ye basın; uygulama bilgisayarınıza kopyalanır ve oradan
+   çalışır.
 
 **Gereksinimler:** Windows 10/11, .NET Framework 4.6.1 veya üstü.
 
-Ayarlar ve kişisel uygulama listesi `%APPDATA%\Hangar` altında, kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe
-tutulur.
+Ayarlar `%APPDATA%\Hangar`, yüklenen uygulamalar ve uygulama listesinin kopyası `%LOCALAPPDATA%\Hangar` altında,
+kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 
 ## Bu sürümde yeni
 
 ### Eklenenler
 
 - Uygulamalar kartlar hâlinde gösterilir ve tek tıklamayla açılır.
+- Uygulamalar ortak klasörden tek tıklamayla bilgisayara yüklenir ve oradan çalışır.
+- Ortak klasöre ulaşılamadığında son alınan listeyle çalışılır; yüklü uygulamalar açılabilir.
+- Yüklü uygulamalar için masaüstüne kısayol konabilir, uygulama bilgisayardan kaldırılabilir.
 - Açık bir uygulamaya tıklayınca yeni kopya açılmaz, penceresi öne gelir.
 - Hangar dışından açılmış uygulamalar da tanınır.
 - Sağdaki listede açık uygulamalar görünür; buradan öne getirilir ya da kapatılır.
 - Web arayüzlü uygulamalar tarayıcıda açılır.
-- Uygulamalar adına ya da açıklamasına göre aranabilir ve duruma göre süzülebilir.
+- Uygulamalar adına ya da açıklamasına göre aranabilir; tümü, yüklü olanlar ya da açık olanlar listelenebilir.
 - Koyu ve açık tema arasında geçiş yapılabilir.

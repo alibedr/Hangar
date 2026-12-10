@@ -18,9 +18,10 @@ push; one failing test stops the build (no package, no release).
 
 | File | Covers |
 |---|---|
-| `LauncherTests.cs` | Start when closed; second click brings to front; instance opened outside Hangar is found and brought to front; no window → no second instance; newest instance first; `maksPencere` default 1 and >1; outside instances count towards the limit; missing exe; Turkish start errors; web apps; close request; forgetting exited PIDs; snapshot (G3) |
-| `CatalogTests.cs` | `apps.json` fields incl. Turkish text; defaults (`maksPencere` 1, kind from `adres`); invalid entries skipped with numbered warnings; ids from names and de-duplication; relative paths, environment variables, quotes; broken / empty JSON; BOM; embedded example parses without warnings; example written only when missing; monograms (G2) |
-| `FilterTests.cs` | Tümü / Açık / Kapalı; search independent of Turkish letters and case, in name and description; ASCII folding and slugs (G4.2) |
+| `LauncherTests.cs` | Not-installed managed app is not started (`NotInstalled`), installed one starts from the local copy; start when closed; second click brings to front; instance opened outside Hangar is found and brought to front; no window → no second instance; newest instance first; `maksPencere` default 1 and >1; outside instances count towards the limit; missing exe; Turkish start errors; web apps; close request; forgetting exited PIDs; snapshot (G3) |
+| `CatalogTests.cs` | `apps.json` fields incl. Turkish text; defaults (`maksPencere` 1, kind from `adres`); invalid entries skipped with numbered warnings; ids from names and de-duplication; relative paths, environment variables, quotes; broken / empty JSON; BOM; embedded example parses without warnings; monograms (G2); `klasor` + `exe` → local exe path, relative folders, invalid `exe` rejected; local copy written, used when the main list is unreachable or broken, error when neither exists (G5) |
+| `InstallerTests.cs` | Real temporary folders: whole folder copied (sub-folders, empty folder, byte-identical), progress ends at 100 and never goes back, reinstall replaces the copy, cancel keeps the old copy and leaves no temp folder, missing source / exe, leftover temp folders cleaned, uninstall keeps the shared folder, shortcut file names, Turkish copy errors (G5) |
+| `FilterTests.cs` | Tümü / Yüklü / Açık; search independent of Turkish letters and case, in name and description; ASCII folding and slugs (G4.2) |
 | `SettingsTests.cs` | Settings round trip and overwrite, defaults on broken file, normalisation; Turkish start errors; log rotation; version format for CI |
 
 ## Rules
@@ -36,3 +37,4 @@ push; one failing test stops the build (no package, no release).
 |---|---|
 | WinForms drawing, layout, keyboard, themes | Manual checklist page delivered with the branch build |
 | Real Windows behaviour: `SetForegroundWindow`, minimised / tray windows, elevated processes, 32/64-bit path query | Manual test by the product owner with the real applications |
+| Copying from the real VM share (speed, permissions, network drop), desktop shortcut (WScript.Shell) | Manual test |

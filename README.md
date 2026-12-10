@@ -10,40 +10,58 @@ Geliştiren: **Ali Bedir**
 
 ## Özellikler
 
-- Uygulamalar kartlar hâlinde: simge, ad, tür, açıklama, durum (Açık / Kapalı) ve tek düğme (**Aç** / **Öne getir**)
+- Uygulamalar kartlar hâlinde: simge, ad, tür, ne işe yaradığını anlatan açıklama, durum ve tek düğme
+  (**Yükle** / **Aç** / **Öne getir**)
+- Ana uygulama listesi sanal makinede (`\\18.210.6.81\Hangar\apps.json`); Hangar bir kopyasını bilgisayarda tutar,
+  sanal makineye ulaşılamadığında bu kopyayla açılır
+- **Yükle:** uygulama klasörü (exe, DLL'ler, ne varsa) bütün olarak `%LOCALAPPDATA%\Hangar\Uygulamalar\` altına
+  kopyalanır, uygulama oradan çalışır. İlerleme kartta görünür, iptal edilebilir; yarıda kalan yükleme mevcut kopyayı
+  bozmaz
+- Sağ tık: **Masaüstüne kısayol koy**, **Bu bilgisayardan kaldır**
 - Her uygulama varsayılan olarak **tek pencerede** çalışır; ikinci tıklama yeni kopya açmaz, var olanı öne getirir
 - Hangar dışından (masaüstü kısayolu vb.) açılmış uygulamalar da bulunur ve ikinci kopya açılmaz
 - Birden fazla pencereye izin verilecek uygulamalar için `maksPencere` ayarı (sağ tık → **Yeni pencere aç**)
 - Sağda **Açık uygulamalar** listesi: ne zamandan beri açık, Hangar dışında mı açıldı; **Öne getir** ve **Kapat**
 - Web arayüzlü uygulamalar varsayılan tarayıcıda açılır
-- Arama (Türkçe harflerden bağımsız: "salter" yazınca "Şalter" bulunur) ve **Tümü / Açık / Kapalı** süzgeci
-- Uygulama listesi tek bir `apps.json` dosyasında; ağ klasöründen herkese aynı liste dağıtılabilir
+- Arama (Türkçe harflerden bağımsız: "salter" yazınca "Şalter" bulunur) ve **Tümü / Yüklü / Açık** süzgeci
 - Koyu / açık tema (Şalter'le aynı renkler), Türkçe arayüz ve hata mesajları, `logs\` altında işlem ve hata kayıtları
 
+Güncelleme (ortak klasöre yeni sürüm konunca yerel kopyanın yenilenmesi) şimdilik yok; uygulamayı **Bu bilgisayardan
+kaldır** + **Yükle** ile yenileyebilirsiniz. Vision kendini kendi güncelleyicisiyle güncellemeye devam eder.
+
+## Dağıtım düzeni
+
+```
+\\18.210.6.81\Hangar\                  Hangar.exe ve ana liste apps.json (herkes okur, yönetici yazar)
+\\18.210.6.81\HangarUygulamalari\Vision\   Vision.exe, lib\, … (uygulama klasörü)
+\\18.210.6.81\HangarUygulamalari\Salter\   Salter.exe, …
+
+Kullanıcının bilgisayarında:
+%LOCALAPPDATA%\Hangar\apps.json          ana listenin son okunan kopyası
+%LOCALAPPDATA%\Hangar\Uygulamalar\vision\  yüklenen Vision (buradan çalışır)
+%APPDATA%\Hangar\ayarlar.xml             tema, pencere, ana listenin yolu
+```
+
+Kullanıcı `Hangar` klasörünü kendi bilgisayarına kopyalayıp `Hangar.exe`'yi oradan çalıştırır. Ana listenin yolu
+değişirse `ayarlar.xml`'deki `CatalogPath` düzenlenir.
+
 ## Uygulama listesi (`apps.json`)
-
-Hangar listeyi şu sırayla arar:
-
-1. `Hangar.exe`'nin yanındaki `apps.json` (ortak liste: exe ağ klasöründeyse herkes aynı listeyi görür)
-2. `%APPDATA%\Hangar\apps.json` (kişisel liste)
-
-İkisi de yoksa ilk açılışta ikinci konuma örnek bir liste yazılır. Düzenlemek için **Menü (⋯) → Uygulama listesini
-düzenle**, kaydettikten sonra **F5**.
 
 ```json
 {
   "uygulamalar": [
     {
-      "kimlik": "salter",
-      "ad": "Şalter",
-      "aciklama": "ATEN PDU izleme ve çıkış kontrolü",
-      "tur": "masaustu",
-      "yol": "C:\\Araclar\\Salter\\Salter.exe",
+      "kimlik": "vision",
+      "ad": "Vision",
+      "aciklama": "Donanım kartlarına telnet ile bağlanma, çoklu kart izleme ve kart dosya gezgini.",
+      "klasor": "\\\\18.210.6.81\\HangarUygulamalari\\Vision",
+      "exe": "Vision.exe",
       "roller": ["herkes"],
       "maksPencere": 1
     },
     {
       "ad": "Konfigürasyon Kontrol",
+      "aciklama": "Web arayüzlü konfigürasyon kontrol uygulaması.",
       "tur": "web",
       "adres": "http://konfigurasyon.ornek.local"
     }
@@ -54,17 +72,19 @@ düzenle**, kaydettikten sonra **F5**.
 | Alan | Zorunlu | Açıklama |
 |---|---|---|
 | `ad` | Evet | Kartta görünen ad |
+| `aciklama` | Önerilir | Uygulamanın ne işe yaradığı; kartta adın altında görünür |
+| `klasor` | Masaüstünde `klasor` ya da `yol` | Ortak klasördeki uygulama klasörü; **Yükle** bunu bütün olarak kopyalar. Göreli yazılırsa `apps.json`'un klasörüne göre çözülür |
+| `exe` | `klasor` varsa evet | Exe'nin klasörün içindeki yeri: `Vision.exe` ya da `bin\\Logger.exe` |
+| `yol` | — | Yükleme olmadan doğrudan çalıştırılacak exe (ör. her bilgisayarda kurulu bir program) |
 | `tur` | Hayır | `masaustu` ya da `web`; verilmezse `adres` varsa web, yoksa masaüstü |
-| `yol` | Masaüstünde evet | Exe'nin yolu. `%USERPROFILE%` gibi ortam değişkenleri ve `apps.json`'a göre göreli yol kullanılabilir |
 | `adres` | Web'de evet | Tarayıcıda açılacak adres |
-| `kimlik` | Hayır | Benzersiz, ASCII ad; verilmezse addan türetilir |
-| `aciklama` | Hayır | Kartta adın altında |
-| `argumanlar`, `calismaKlasoru` | Hayır | Başlatma argümanları ve çalışma klasörü |
-| `simge` | Hayır | png / jpg / ico dosyası; verilmezse exe'nin kendi simgesi |
+| `kimlik` | Hayır | Benzersiz, ASCII ad; yerel klasörün adı olur. Verilmezse addan türetilir (`Şalter` → `salter`) |
+| `argumanlar`, `calismaKlasoru` | Hayır | Başlatma argümanları; çalışma klasörü (`klasor` kullanılıyorsa onun içindeki yeri) |
+| `simge` | Hayır | png / jpg / ico dosyası; verilmezse yüklü exe'nin kendi simgesi |
 | `roller` | Hayır | Uygulamayı görecek roller. **Şimdilik yalnız kaydedilir**; yetkilendirme sonraki sürümde |
 | `maksPencere` | Hayır | Aynı anda en fazla kaç pencere; varsayılan **1** |
 
-Hatalı kayıtlar atlanır, Hangar üstte sarı bir uyarı gösterir (tıklayınca ayrıntı).
+Hatalı kayıtlar atlanır, Hangar üstte sarı bir uyarı gösterir (tıklayınca ayrıntı). Örnek liste: `apps.ornek.json`.
 
 ## Gereksinimler
 
@@ -94,14 +114,14 @@ Hazır paket (`Hangar.zip`) düzeni: `Hangar\Hangar.exe` ve başvuru için `Hang
 |---|---|
 | `*.cs` | Uygulama kaynakları (tek isim alanı `Hangar`) |
 | `HangarTests/` | Test projesi |
-| `apps.ornek.json` | Exe'ye gömülü örnek uygulama listesi |
+| `apps.ornek.json` | Örnek uygulama listesi (pakette ve exe'ye gömülü) |
 | `docs/` | Geliştirici belgeleri (İngilizce) ve simge dosyaları |
 | `Yardim/` | Kullanım kılavuzu ve gereksinimler (Türkçe) |
 | `release/` | Güncel sürümün notları |
 | `YAPILACAKLAR.md` | İstekler ve sonraki işler |
 
-Çalışma sırasında: ayarlar `%APPDATA%\Hangar\ayarlar.xml`; kayıtlar `Hangar.exe`'nin yanındaki `logs\hatalar.log` ve
-`logs\islemler.log`.
+Çalışma sırasında: ayarlar `%APPDATA%\Hangar\ayarlar.xml`; ana listenin kopyası ve yüklenen uygulamalar
+`%LOCALAPPDATA%\Hangar\`; kayıtlar `Hangar.exe`'nin yanındaki `logs\hatalar.log` ve `logs\islemler.log`.
 
 ## Sürümler
 

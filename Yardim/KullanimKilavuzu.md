@@ -1,17 +1,33 @@
 # Hangar — Kullanım Kılavuzu
 
 Hangar, şirket içinde kullandığımız uygulamaları (Vision, Şalter, Logger, Konfigürasyon Kontrol, …) tek yerden açar.
+Uygulamaların listesi ve dosyaları sanal makinedeki ortak klasördedir (`\\18.210.6.81\Hangar`). İstediğiniz
+uygulamayı **Yükle** ile kendi bilgisayarınıza alırsınız; uygulama bundan sonra bilgisayarınızdaki kopyadan çalışır.
 Uygulamalar Hangar'ın içinde çalışmaz; Hangar onları kendi pencerelerinde başlatır ve açık olanları takip eder.
 
 ## Ana ekran
 
 - **Üst çubuk:** Hangar logosu, arama kutusu, tema düğmesi (☀ / ☾) ve menü (⋯).
-- **Uygulamalar:** Her uygulama bir kart. Kartta simge, ad, tür (Masaüstü / Web), kısa açıklama ve durum rozeti
-  (**Açık**, **Kapalı** ya da **Tarayıcıda**) bulunur.
-- **Tümü / Açık / Kapalı:** Kartları duruma göre süzer.
+- **Uygulamalar:** Her uygulama bir kart. Kartta simge, ad, tür (Masaüstü / Web), uygulamanın ne işe yaradığı ve durum
+  rozeti (**Yüklü değil**, **Yükleniyor**, **Kapalı**, **Açık** ya da **Tarayıcıda**) bulunur.
+- **Tümü / Yüklü / Açık:** Tümü ortak klasördeki bütün uygulamaları, Yüklü bu bilgisayara aldıklarınızı, Açık şu an
+  çalışanları gösterir.
 - **Açık uygulamalar (sağda):** Şu an çalışan uygulamalar, ne zamandan beri açık oldukları ve Hangar dışında açıldılarsa
   bu bilgi.
-- **Alt satır:** Kaç uygulama olduğu, uygulama listesinin hangi dosyadan okunduğu ve Hangar'ın sürümü.
+- **Alt satır:** Kaç uygulama olduğu, kaçının yüklü olduğu, listenin nereden okunduğu ve Hangar'ın sürümü.
+
+## Uygulama yüklemek
+
+- Bilgisayarınızda olmayan uygulamanın kartında **Yükle** yazar. Basınca uygulamanın klasörü (exe ve çalışması için
+  gereken bütün dosyalar) ortak klasörden bilgisayarınıza kopyalanır. İlerleme kartta görünür; bu sırada düğme
+  **İptal** olur.
+- Kopyalama yarıda kalırsa (iptal, ağ kopması) yarım dosya bırakılmaz; uygulama önceki hâliyle kalır.
+- Yüklenen uygulamalar `%LOCALAPPDATA%\Hangar\Uygulamalar` altındadır (**Menü → Yüklü uygulamaların klasörünü aç**).
+- Sağ tık → **Masaüstüne kısayol koy** ile uygulamayı Hangar'ı açmadan da başlatabilirsiniz.
+- Sağ tık → **Bu bilgisayardan kaldır** yerel kopyayı siler. Uygulamanın kendi ayarları ve ortak klasördeki asıl
+  dosyalar silinmez; istediğiniz zaman yeniden yükleyebilirsiniz. Açık uygulama kaldırılamaz.
+- Ortak klasöre yeni sürüm konduğunda şimdilik Hangar bunu kendiliğinden almaz: uygulamayı kaldırıp yeniden
+  yükleyin. (Vision kendini kendi güncelleyicisiyle güncellemeye devam eder.)
 
 ## Uygulama açmak
 
@@ -40,19 +56,16 @@ Kartın sağ tık menüsünde:
 Arama kutusu (Ctrl+F) uygulama adında ve açıklamasında arar. Türkçe harf yazmanız gerekmez: "salter" yazınca "Şalter"
 bulunur. Esc kutuyu temizler.
 
-## Uygulama listesini düzenlemek
+## Uygulama listesi
 
-**Menü (⋯) → Uygulama listesini düzenle** liste dosyasını (`apps.json`) Not Defteri'nde açar. Kaydettikten sonra
-**F5** (ya da **Menü → Uygulama listesini yenile**) ile Hangar listeyi yeniden okur. Dosyanın biçimi ve alanlar
-`README.md`'de anlatılır.
+Liste sanal makinedeki `\\18.210.6.81\Hangar\apps.json` dosyasıdır; yönetici yeni uygulama ekledikçe Hangar'da
+görünür (**F5** ya da **Menü → Uygulama listesini yenile**). Dosyanın biçimi `README.md`'de anlatılır.
 
-Liste dosyası şu sırayla aranır:
+Hangar listeyi her okuduğunda bir kopyasını bilgisayarınıza (`%LOCALAPPDATA%\Hangar\apps.json`) yazar. Sanal makineye
+ulaşılamazsa bu kopyayla açılır ve üstte sarı bir uyarı gösterir: yüklü uygulamalar açılabilir, yeni yükleme yapılamaz.
 
-1. `Hangar.exe`'nin yanındaki `apps.json` (ortak liste)
-2. `%APPDATA%\Hangar\apps.json` (kişisel liste; ilk açılışta örnek bir listeyle oluşturulur)
-
-Listede hatalı bir kayıt varsa üstte sarı bir uyarı çıkar; tıklayınca hangi kaydın neden atlandığı görünür. Dosya hiç
-okunamıyorsa uyarı kırmızıdır.
+Listede hatalı bir kayıt varsa üstte sarı bir uyarı çıkar; tıklayınca hangi kaydın neden atlandığı görünür. Liste hiç
+okunamıyorsa (ne sanal makinedeki ne yerel kopya) uyarı kırmızıdır.
 
 ## Tema
 
@@ -75,4 +88,4 @@ okunamıyorsa uyarı kırmızıdır.
 | Esc | Aramayı temizle |
 | F5 | Uygulama listesini yeniden oku |
 | Tab / Enter / Boşluk | Düğmeler arasında gezin ve bas |
-| ← / → | Tümü / Açık / Kapalı süzgecinde geçiş |
+| ← / → | Tümü / Yüklü / Açık süzgecinde geçiş |

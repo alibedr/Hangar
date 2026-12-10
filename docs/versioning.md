@@ -22,4 +22,4 @@ All in `AppInfo.cs`, changed together: `AssemblyVersion` (`0.1.0.0`), `AssemblyF
 
 | Version | Content |
 |---|---|
-| 0.1 | First build on `ilk-surum`: cards from `apps.json`, open / bring to front, single window by default, outside instances detected, running list, search and filter, dark / light theme |
+| 0.1 | First build on `ilk-surum`: cards from `apps.json`, open / bring to front, single window by default, outside instances detected, running list, search and filter, dark / light theme; main list on the VM with local copy, install / uninstall / desktop shortcut |

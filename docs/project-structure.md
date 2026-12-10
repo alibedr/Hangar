@@ -7,9 +7,10 @@ application source files sit in the repository root (single namespace `Hangar`),
 |---|---|
 | `Program.cs` | Entry point, single instance, crash handlers |
 | `AppInfo.cs` | Name, version, assembly attributes, `InternalsVisibleTo("HangarTests")`; single place for the version |
-| `Models.cs` | `AppEntry`, `AppKind`, JSON contract classes (`AppCatalogJson`, `AppEntryJson`), `AppSettings`, `SettingsStore` |
-| `AppCatalog.cs` | `AppCatalogStore` (locate / read / validate `apps.json`, embedded example), `CatalogLoadResult`, `TextFold` |
+| `Models.cs` | `AppEntry`, `AppKind`, JSON contract classes (`AppCatalogJson`, `AppEntryJson`), `AppSettings`, `LocalPaths`, `SettingsStore` |
+| `AppCatalog.cs` | `AppCatalogStore` (read / validate `apps.json`, local copy fallback, embedded example), `CatalogLoadResult`, `TextFold` |
 | `ProcessHost.cs` | `IProcessHost`, `ProcessInfo`, `WindowsProcessHost` (P/Invoke) |
+| `AppInstaller.cs` | `AppInstaller` (copy an application folder to `%LOCALAPPDATA%`, uninstall, desktop shortcut), `InstallProgress`, `InstallResult` |
 | `AppLauncher.cs` | `AppLauncher`, `LaunchResult` / `LaunchOutcome`, `AppState`, `RunningInstance`, `AppFilter` |
 | `ErrorText.cs` | `ErrorText` (Turkish messages, `hatalar.log`), `ActivityLog` (`islemler.log`) |
 | `Theme.cs`, `Icons.cs` | Colours (dark / light, same as Şalter), fonts, drawing helpers, line icons |

@@ -12,7 +12,8 @@ Documentation index: [`docs/README.md`](docs/README.md).
 |---|---|
 | Any change | `AGENTS.md`, [`docs/architecture.md`](docs/architecture.md), its G groups in `Yardim/Gereksinimler.md` |
 | Opening / detecting / closing applications | [`docs/architecture.md`](docs/architecture.md#launch-rules), `AppLauncher.cs`, `ProcessHost.cs` |
-| `apps.json` format | `README.md` (field table), `AppCatalog.cs`, G2 in `Yardim/Gereksinimler.md` |
+| `apps.json` format | `README.md` (field table), `AppCatalog.cs`, G2 and G5 in `Yardim/Gereksinimler.md` |
+| Install / uninstall / local copy of the list | [`docs/architecture.md`](docs/architecture.md#install-model-g5), `AppInstaller.cs`, `AppCatalogStore.LoadWithFallback` |
 | Tests | [`docs/testing-strategy.md`](docs/testing-strategy.md) |
 | Starting / finishing / merging | [`docs/development-workflow.md`](docs/development-workflow.md), [`docs/versioning.md`](docs/versioning.md), [`docs/release-process.md`](docs/release-process.md) |
 | "Why is it like this?" | [`docs/decisions/README.md`](docs/decisions/README.md) |

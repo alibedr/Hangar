@@ -14,8 +14,8 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 |---|---|
 | İşletim sistemi | Windows 10 / 11 |
 | .NET Framework | 4.6.1 veya üzeri (Windows 10 / 11 ile gelir) |
-| Disk | Exe'nin klasöründe `logs` için yazma izni; ayarlar ve kişisel liste için `%APPDATA%\Hangar` |
-| Uygulamalar | `apps.json`'da yolu verilen exe'ler bu bilgisayardan erişilebilir olmalı (yerel ya da ağ klasörü) |
+| Disk | Exe'nin klasöründe `logs` için yazma izni; ayarlar için `%APPDATA%\Hangar`, yüklenen uygulamalar ve listenin kopyası için `%LOCALAPPDATA%\Hangar` |
+| Ağ | Ana liste ve uygulama klasörleri için `\\18.210.6.81` paylaşımlarına okuma izni (yalnız yüklemede ve liste okunurken; yüklü uygulamalar ağsız da açılır) |
 
 ### Geliştirme
 
@@ -42,7 +42,7 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 | No | Gereksinim | Durum | Nasıl karşılandı |
 |---|---|---|---|
 | G2.1 | Liste JSON dosyasında: ad, simge, çalıştırma yolu, görecek roller | Karşılandı | `AppEntryJson` alanları `ad`, `simge`, `yol`, `roller` (+ `kimlik`, `aciklama`, `tur`, `adres`, `argumanlar`, `calismaKlasoru`, `maksPencere`). `AppCatalogStore.Parse`. Testler: `CatalogTests.Liste_TumAlanlarOkunur`. |
-| G2.2 | Liste yoksa örnek liste oluşsun; ortak liste dağıtılabilsin | Karşılandı | Önce exe yanındaki, sonra `%APPDATA%\Hangar\apps.json` (`ResolvePath`); yoksa gömülü `apps.ornek.json` yazılır (`EnsureExample`). Testler: `Ornek_*`. |
+| G2.2 | Herkes aynı listeyi görsün | Karşılandı | 0.1'de exe yanı / `%APPDATA%`; G5.2 ile sanal makinedeki ana listeye geçildi. Örnek liste `apps.ornek.json` (pakette ve gömülü; `Ornek_GomuluOrnekListeHatasizOkunur`). |
 | G2.3 | Hatalı kayıt uygulamayı durdurmasın, kullanıcı nedenini görsün | Karşılandı | Adı / yolu / adresi olmayan ve türü tanınmayan kayıt atlanır, sıra numaralı Türkçe uyarı; bozuk JSON'da Türkçe hata; ekranda sarı / kırmızı şerit. Testler: `Liste_EksikKayitlarAtlanirUyariVerilir`, `Liste_BozukJsonTurkceHataVerir`. |
 | G2.4 | Yollar esnek olsun | Karşılandı | Ortam değişkenleri, tırnaklar, `apps.json`'a göre göreli yol (`ResolveFile`). Testler: `Liste_GoreliYol…`, `Liste_OrtamDegiskenleri…`. |
 | G2.5 | Rol alanına göre gösterme | Açık | Alan okunuyor ve saklanıyor (`AppEntry.Roles`); giriş ve yetkilendirme sonraki sürümde (D6). |
@@ -62,13 +62,23 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 | No | Gereksinim | Durum | Nasıl karşılandı |
 |---|---|---|---|
 | G4.1 | Uygulamalar kartlar hâlinde, onaylanan tasarıma göre | Kısmen | `AppCard`: simge (dosya / exe simgesi / baş harfler), ad, tür, açıklama, durum rozeti, Aç / Öne getir. |
-| G4.2 | Arama ve Tümü / Açık / Kapalı | Karşılandı | `AppFilter.Apply`, Türkçe harflerden bağımsız (`TextFold`). Testler: `FilterTests`. |
+| G4.2 | Arama ve durum süzgeci | Karşılandı | `AppFilter.Apply`, Türkçe harflerden bağımsız (`TextFold`). G5.3 ile Tümü / Yüklü / Açık. Testler: `FilterTests`. |
 | G4.3 | Açık uygulamaların listesi, öne getir ve kapat | Kısmen | `RunningPanel`; 2 sn'de bir yoklama; kapatma onaylı, varsayılan "Hayır". |
 | G4.4 | Koyu / açık tema | Kısmen | `Theme` (Şalter renkleri), seçim `ayarlar.xml`'de. |
 | G4.5 | Uygulama adı ve simgesi | Karşılandı | "Hangar", bordo H monogram / radar ekranı; `.ico` 16–256 px, 16 px sade çizim. D9. |
+
+### G5 — Ortak klasörden yükleme (0.1)
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G5.1 | Uygulama yalnız exe değil, bir klasör: listede klasörün yolu ve exe'nin içindeki yeri verilsin; klasör yerele kopyalansın, exe oradan çalışsın | Kısmen | `klasor` + `exe` alanları (`AppEntry.SourceFolder`, `ExeRelative`); `AppInstaller.Install` klasörü alt klasörleriyle geçici klasöre kopyalar, bitince `%LOCALAPPDATA%\Hangar\Uygulamalar\<kimlik>` yerine koyar; iptal / hata yarım kopya bırakmaz, eski kopyayı bozmaz. Exe dışarıyı göstermemeli (`..`, sürücü harfi). Testler: `InstallerTests`, `Klasor_*`, `Yukleme_*`. Gerçek ağ paylaşımıyla doğrulanacak. |
+| G5.2 | Ana liste sanal makinede; Hangar yerelde kopyasını tutsun, ulaşamazsa onu kullansın | Kısmen | `AppSettings.CatalogPath` (varsayılan `\\18.210.6.81\Hangar\apps.json`), `AppCatalogStore.LoadWithFallback`: okunursa `%LOCALAPPDATA%\Hangar\apps.json`'a kopyalanır; okunamaz ya da bozuksa kopya kullanılır, sarı uyarı. Arka planda okunur (ağ beklerken arayüz donmaz). Testler: `YerelKopya_*`. |
+| G5.3 | Yüklü uygulamalar Hangar'da ayrıca görünsün; uygulama açıklaması kullanıcıya ne işe yaradığını anlatsın | Karşılandı | Yüklü olup olmadığı yerel exe'ye bakılarak (`AppState.Installed`); kart: Yüklü değil → Yükle, Yükleniyor %n → İptal; süzgeç Tümü / Yüklü / Açık; `aciklama` kartta. |
+| G5.4 | Masaüstü kısayolu ve kaldırma | Kısmen | Sağ tık: Masaüstüne kısayol koy (`CreateDesktopShortcut`, WScript.Shell), Bu bilgisayardan kaldır (`Uninstall`; açık uygulama kaldırılamaz; yalnız Hangar'ın koyduğu kısayol silinir). |
+| G5.5 | Ortak klasördeki yeni sürümün yerele alınması (güncelleme) | Açık | Ürün sahibinin kararıyla şimdilik yapılmıyor (10.12.2026); YAPILACAKLAR.md. Geçici yol: kaldır + yükle. |
 
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 10.12.2026 | İlk derleme (`ilk-surum`): G1–G4 |
+| 0.1 | 10.12.2026 | İlk derleme (`ilk-surum`): G1–G5 |
