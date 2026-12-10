@@ -38,6 +38,12 @@ _Şu an yok._
   ve çalışmaya devam eder (açık uygulamaları izler, güncellemeleri denetler). Simgesinden yeniden açılır, simgenin
   menüsünden tamamen kapatılır.
   - *Kaynak:* Ali Bedir · 10.12.2026
+- [ ] **Hangar'ın kendi güncellemesi arka planda da:** Hangar arka planda (bildirim alanında) çalışırken de 24 saatte
+  bir ortak klasördeki Hangar.exe'ye bakar; daha yeni sürüm bulursa bildirim verir (bildirim alanı balonu / ana ekranın
+  öne gelmesi) ve "Hangar X hazır" güncelleme penceresini gösterir. Bugün pencere açıkken yalnız menü düğmesinde sarı
+  nokta yanıyor (G6.5); arka plana inince kullanıcı bunu görmeyeceği için bildirim şart.
+  - *Kaynak:* Ali Bedir · 10.12.2026 — Uygulama güncellemesi maddeleri Hangar'a eklenen uygulamalar içindir; bu madde
+    Hangar'ın kendisi içindir.
 
 ### Bağlantısız bilgisayarlar için taşınabilir paket
 
