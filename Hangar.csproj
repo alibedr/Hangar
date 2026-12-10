@@ -50,6 +50,7 @@
     <Compile Include="AppCatalog.cs" />
     <Compile Include="ProcessHost.cs" />
     <Compile Include="AppLauncher.cs" />
+    <Compile Include="AppInstaller.cs" />
     <Compile Include="Theme.cs" />
     <Compile Include="Icons.cs" />
     <Compile Include="Controls.cs" />

@@ -200,5 +200,42 @@ namespace HangarTests
             Check.True(!states[0].CanOpenAnother, "Vision tek pencere: başka açılamaz");
             Check.True(states[2].CanOpenAnother, "web her zaman açılabilir");
         }
+
+        [Test]
+        public void Yukleme_YuklenmemisUygulamaAcilmazYuklemeIstenir()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("vision");
+            LaunchResult r = l.Activate(app);
+            Check.Equal(LaunchOutcome.NotInstalled, r.Outcome, "sonuç");
+            Check.Equal(0, host.Started.Count, "başlatma denenmemeli");
+            Check.Equal(LaunchOutcome.NotInstalled, l.StartNew(app).Outcome, "yeni pencere de");
+            var st = l.Snapshot(new[] { app }).Single();
+            Check.True(!st.Installed, "yüklü değil");
+            Check.True(!st.CanOpenAnother, "yüklü değilken pencere açılamaz");
+        }
+
+        [Test]
+        public void Yukleme_YukluUygulamaYerelKopyadanBaslar()
+        {
+            var host = new FakeProcessHost();
+            var l = new AppLauncher(host);
+            AppEntry app = Managed("vision");
+            host.AddFile(app.Path);
+            LaunchResult r = l.Activate(app);
+            Check.Equal(LaunchOutcome.Started, r.Outcome, "sonuç");
+            Check.Equal(app.Path, host.Started.Single(), "yerel exe başlatıldı (ortak klasördeki değil)");
+            Check.True(l.Snapshot(new[] { app }).Single().Installed, "yüklü");
+        }
+
+        private static AppEntry Managed(string id)
+        {
+            AppEntry a = Apps.Desktop(id, @"C:\Yerel\Uygulamalar\" + id + @"\" + id + ".exe");
+            a.SourceFolder = @"\\18.210.6.81\HangarUygulamalari\" + id;
+            a.ExeRelative = id + ".exe";
+            a.InstallFolder = @"C:\Yerel\Uygulamalar\" + id;
+            return a;
+        }
     }
 }

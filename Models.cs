@@ -20,8 +20,26 @@ namespace Hangar
         public string Name { get; internal set; }
         public string Description { get; internal set; }
         public AppKind Kind { get; internal set; }
-        /// <summary>Masaüstü uygulamasında exe'nin tam yolu (ortam değişkenleri açılmış, göreli yol apps.json'a göre çözülmüş).</summary>
+        /// <summary>
+        /// Çalıştırılacak exe'nin tam yolu. Ortak klasörden yüklenen uygulamada (klasor + exe) yerel kopyadaki exe:
+        /// %LOCALAPPDATA%\Hangar\Uygulamalar\&lt;kimlik&gt;\&lt;exe&gt;; doğrudan "yol" verilmişse o yol.
+        /// </summary>
         public string Path { get; internal set; }
+        /// <summary>Ortak klasördeki uygulama klasörü (apps.json'da "klasor"); yüklemede bütün olarak kopyalanır. Yoksa null.</summary>
+        public string SourceFolder { get; internal set; }
+        /// <summary>Exe'nin uygulama klasörü içindeki göreli yeri (apps.json'da "exe"; ör. "bin\Logger.exe").</summary>
+        public string ExeRelative { get; internal set; }
+        /// <summary>Uygulamanın bu bilgisayardaki kopyasının klasörü (yalnız ortak klasörden yüklenenlerde).</summary>
+        public string InstallFolder { get; internal set; }
+
+        /// <summary>Ortak klasörden yerele kopyalanarak mı çalışıyor (G5)? Değilse "yol" doğrudan çalıştırılır.</summary>
+        public bool IsManaged { get { return SourceFolder != null; } }
+
+        /// <summary>Ortak klasördeki exe (yüklemeden önce var mı diye bakılır).</summary>
+        public string SourceExe
+        {
+            get { return SourceFolder == null ? null : System.IO.Path.Combine(SourceFolder, ExeRelative); }
+        }
         public string Arguments { get; internal set; }
         /// <summary>Çalışma klasörü; boşsa exe'nin klasörü kullanılır.</summary>
         public string WorkingDirectory { get; internal set; }
@@ -83,6 +101,8 @@ namespace Hangar
         [DataMember(Name = "simge", Order = 9, EmitDefaultValue = false)] public string Icon;
         [DataMember(Name = "roller", Order = 10, EmitDefaultValue = false)] public List<string> Roles;
         [DataMember(Name = "maksPencere", Order = 11, EmitDefaultValue = false)] public int MaxInstances;
+        [DataMember(Name = "klasor", Order = 12, EmitDefaultValue = false)] public string Folder;
+        [DataMember(Name = "exe", Order = 13, EmitDefaultValue = false)] public string Exe;
     }
 
     // ---------- Kullanıcı ayarları ----------
@@ -98,6 +118,10 @@ namespace Hangar
         public int WindowWidth = 1280;
         public int WindowHeight = 820;
         public bool Maximized;
+        /// <summary>Ana uygulama listesi (sanal makinedeki ortak klasör). Değiştirmek için ayarlar.xml düzenlenir.</summary>
+        public string CatalogPath = DefaultCatalogPath;
+
+        public const string DefaultCatalogPath = @"\\18.210.6.81\Hangar\apps.json";
 
         /// <summary>En küçük pencere boyutu (MainForm.MinimumSize ile aynı).</summary>
         public const int MinWidth = 900;
@@ -111,6 +135,30 @@ namespace Hangar
             if (WindowHeight < MinHeight) WindowHeight = MinHeight;
             if (WindowWidth > 10000) WindowWidth = 1280;
             if (WindowHeight > 10000) WindowHeight = 820;
+            if (string.IsNullOrEmpty(CatalogPath) || CatalogPath.Trim().Length == 0) CatalogPath = DefaultCatalogPath;
+            CatalogPath = CatalogPath.Trim();
+        }
+    }
+
+    /// <summary>Bu bilgisayara özel Hangar klasörleri: %LOCALAPPDATA%\Hangar (G5).</summary>
+    public static class LocalPaths
+    {
+        /// <summary>%LOCALAPPDATA%\Hangar: yüklenen uygulamalar ve ana listenin yerel kopyası.</summary>
+        public static string Root
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.DataFolder); }
+        }
+
+        /// <summary>Yüklenen uygulamaların klasörü: %LOCALAPPDATA%\Hangar\Uygulamalar.</summary>
+        public static string InstallRoot
+        {
+            get { return Path.Combine(Root, "Uygulamalar"); }
+        }
+
+        /// <summary>Ana listenin son okunan kopyası: %LOCALAPPDATA%\Hangar\apps.json.</summary>
+        public static string CatalogCache
+        {
+            get { return Path.Combine(Root, "apps.json"); }
         }
     }
 

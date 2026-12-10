@@ -4,7 +4,7 @@ using Hangar;
 
 namespace HangarTests
 {
-    /// <summary>Arama kutusu ve Tümü / Açık / Kapalı süzgeci (G4.2).</summary>
+    /// <summary>Arama kutusu ve Tümü / Yüklü / Açık süzgeci (G4.2, G5.3).</summary>
     public class FilterTests
     {
         private static IList<AppState> States()
@@ -20,7 +20,7 @@ namespace HangarTests
             return new List<AppState>
             {
                 new AppState { App = salter, Instances = new[] { new RunningInstance { ProcessId = 1 } } },
-                new AppState { App = vision },
+                new AppState { App = vision, Installed = false },
                 new AppState { App = konfig },
             };
         }
@@ -31,12 +31,12 @@ namespace HangarTests
         }
 
         [Test]
-        public void Suzgec_TumuAcikKapali()
+        public void Suzgec_TumuYukluAcik()
         {
             IList<AppState> s = States();
             Check.Equal("salter,vision,konfig", Names(AppFilter.Apply(s, "", AppFilterKind.All)), "tümü");
+            Check.Equal("salter,konfig", Names(AppFilter.Apply(s, "", AppFilterKind.Installed)), "yüklü (web hep yüklü sayılır)");
             Check.Equal("salter", Names(AppFilter.Apply(s, "", AppFilterKind.Open)), "açık");
-            Check.Equal("vision,konfig", Names(AppFilter.Apply(s, "", AppFilterKind.Closed)), "kapalı");
         }
 
         [Test]

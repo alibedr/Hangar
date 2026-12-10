@@ -43,6 +43,7 @@
     <Compile Include="CatalogTests.cs" />
     <Compile Include="FilterTests.cs" />
     <Compile Include="SettingsTests.cs" />
+    <Compile Include="InstallerTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Hangar.csproj">

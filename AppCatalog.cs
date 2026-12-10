@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Serialization.Json;
@@ -13,49 +14,28 @@ namespace Hangar
         public readonly List<AppEntry> Apps = new List<AppEntry>();
         /// <summary>Atlanan kayıtlar ve düzeltilen değerler için Türkçe uyarılar (ör. "3. uygulamanın adı yok").</summary>
         public readonly List<string> Problems = new List<string>();
-        /// <summary>Dosya hiç okunamadıysa (biçim hatası, erişim) Türkçe neden; okunduysa null.</summary>
+        /// <summary>Liste hiç okunamadıysa (ne ana liste ne yerel kopya) Türkçe neden; okunduysa null.</summary>
         public string Error;
-        /// <summary>Okunan dosyanın yolu.</summary>
+        /// <summary>Ana listenin yolu (sanal makinedeki ortak klasör).</summary>
         public string Path;
+        /// <summary>Ana listeye ulaşılamadı, yerel kopya kullanıldı (G5.2).</summary>
+        public bool FromCache;
+        /// <summary>Yerel kopyanın alındığı zaman (FromCache ise).</summary>
+        public DateTime CacheTime;
+        /// <summary>Ana listeye neden ulaşılamadığı (FromCache ise).</summary>
+        public string RemoteError;
     }
 
     /// <summary>
-    /// Uygulama listesi (apps.json): nerede durduğu, okunması, doğrulanması ve ilk açılışta örnek dosyanın yazılması (G2).
+    /// Uygulama listesi (apps.json): ana listenin (sanal makinedeki ortak klasör) okunması, doğrulanması ve yerel kopyası.
+    /// Ana liste her başarılı okumada %LOCALAPPDATA%\Hangar\apps.json'a kopyalanır; ana listeye ulaşılamazsa bu kopya
+    /// kullanılır (G2, G5.2).
     /// </summary>
     public static class AppCatalogStore
     {
         public const string FileName = "apps.json";
-        /// <summary>Exe'ye gömülü örnek liste (ilk açılışta apps.json yoksa yazılır).</summary>
+        /// <summary>Exe'ye gömülü örnek liste (yönetici için başvuru; README'de anlatılır).</summary>
         internal const string ExampleResource = "Hangar.apps.ornek.json";
-
-        /// <summary>Exe'nin yanındaki apps.json: varsa bu kullanılır (ağ klasöründen herkese aynı liste dağıtılabilsin).</summary>
-        public static string ExeSidePath
-        {
-            get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, FileName); }
-        }
-
-        /// <summary>Kullanıcıya özel liste: %APPDATA%\Hangar\apps.json.</summary>
-        public static string UserPath
-        {
-            get { return System.IO.Path.Combine(SettingsStore.DataFolder, FileName); }
-        }
-
-        /// <summary>
-        /// Kullanılacak dosya: exe'nin yanında apps.json varsa o (ortak liste), yoksa %APPDATA%\Hangar\apps.json.
-        /// </summary>
-        public static string ResolvePath()
-        {
-            return File.Exists(ExeSidePath) ? ExeSidePath : UserPath;
-        }
-
-        /// <summary>Dosya yoksa gömülü örnek listeyi yazar. Yazıldıysa true.</summary>
-        public static bool EnsureExample(string path)
-        {
-            if (File.Exists(path)) return false;
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
-            File.WriteAllText(path, ReadExample(), new UTF8Encoding(false));
-            return true;
-        }
 
         /// <summary>Gömülü örnek apps.json içeriği.</summary>
         internal static string ReadExample()
@@ -68,41 +48,95 @@ namespace Hangar
             }
         }
 
-        /// <summary>Dosyayı okur ve doğrular. Hata fırlatmaz: sorun Error / Problems alanlarındadır.</summary>
-        public static CatalogLoadResult Load(string path)
+        /// <summary>
+        /// Ana listeyi okur; okunursa yerel kopyayı yeniler. Okunamazsa (sanal makine kapalı, ağ yok, dosya bozuk) yerel
+        /// kopyayı okur ve FromCache'i işaretler. Göreli yollar her iki durumda da ana listenin klasörüne göre çözülür.
+        /// Ağ klasörü cevap vermezse uzun sürebilir: arayüz bunu arka planda çağırır.
+        /// </summary>
+        public static CatalogLoadResult LoadWithFallback(string remotePath, string cachePath, string installRoot)
         {
-            string text;
+            string baseFolder = SafeDirectory(remotePath);
+            string remoteText;
+            string remoteError = ReadText(remotePath, out remoteText);
+            if (remoteError == null)
+            {
+                CatalogLoadResult r = Parse(remoteText, baseFolder, installRoot);
+                r.Path = remotePath;
+                if (r.Error == null)
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(cachePath));
+                        string tmp = cachePath + ".tmp";
+                        File.WriteAllText(tmp, remoteText, new UTF8Encoding(false));
+                        if (File.Exists(cachePath)) File.Delete(cachePath);
+                        File.Move(tmp, cachePath);
+                    }
+                    catch (Exception ex) { ErrorText.LogTechnical("uygulama listesinin yerel kopyası yazılamadı (" + cachePath + ")", ex); }
+                    return r;
+                }
+                remoteError = r.Error;   // ana liste bozuk: yerel kopya denenir
+            }
+
+            string cacheText;
+            if (ReadText(cachePath, out cacheText) != null)
+                return new CatalogLoadResult { Path = remotePath, Error = remoteError + " Yerel kopya da yok." };
+            CatalogLoadResult c = Parse(cacheText, baseFolder, installRoot);
+            c.Path = remotePath;
+            c.FromCache = true;
+            c.RemoteError = remoteError;
+            try { c.CacheTime = File.GetLastWriteTime(cachePath); } catch { }
+            return c;
+        }
+
+        /// <summary>Dosyayı okur; okunamazsa Türkçe neden döner (okunduysa null).</summary>
+        private static string ReadText(string path, out string text)
+        {
+            text = null;
             try
             {
                 text = File.ReadAllText(path, Encoding.UTF8);
+                return null;
             }
-            catch (FileNotFoundException)
+            catch (FileNotFoundException) { return "Uygulama listesi bulunamadı: " + path + "."; }
+            catch (DirectoryNotFoundException) { return "Uygulama listesinin klasörüne ulaşılamadı: " + path + "."; }
+            catch (IOException ex)
             {
-                var r = new CatalogLoadResult { Path = path, Error = "Uygulama listesi bulunamadı: " + path };
-                return r;
+                ErrorText.LogTechnical("apps.json okunamadı (" + path + ")", ex);
+                return "Uygulama listesine ulaşılamadı (ağ bağlantısını ya da sanal makineyi kontrol edin): " + path + ".";
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                ErrorText.LogTechnical("apps.json okunamadı (" + path + ")", ex);
+                return "Uygulama listesine erişim izni yok: " + path + ".";
             }
             catch (Exception ex)
             {
                 ErrorText.LogTechnical("apps.json okunamadı (" + path + ")", ex);
-                return new CatalogLoadResult { Path = path, Error = "Uygulama listesi okunamadı (dosya açık ya da erişim izni yok): " + path };
+                return "Uygulama listesi okunamadı: " + path + ".";
             }
-            CatalogLoadResult result = Parse(text, System.IO.Path.GetDirectoryName(path));
-            result.Path = path;
-            return result;
+        }
+
+        private static string SafeDirectory(string path)
+        {
+            try { return System.IO.Path.GetDirectoryName(path); }
+            catch { return null; }
         }
 
         /// <summary>
-        /// JSON metnini uygulama listesine çevirir. baseFolder: göreli yolların çözüleceği klasör (apps.json'un klasörü).
-        /// Kurallar (G2.3): adı olmayan, yolu / adresi olmayan kayıt atlanır; tür verilmemişse adresten çıkarılır;
-        /// maksPencere verilmemişse 1; kimlik yoksa addan türetilir, tekrar ederse sonuna sayı eklenir.
+        /// JSON metnini uygulama listesine çevirir. baseFolder: göreli yolların çözüleceği klasör (ana listenin klasörü);
+        /// installRoot: ortak klasörden yüklenen uygulamaların yerel kök klasörü.
+        /// Kurallar (G2.3, G5.1): adı olmayan, klasörü / yolu / adresi olmayan kayıt atlanır; "klasor" verilmişse "exe"
+        /// zorunlu ve klasörün içinde olmalı; tür verilmemişse adresten çıkarılır; maksPencere verilmemişse 1; kimlik
+        /// yoksa addan türetilir, tekrar ederse sonuna sayı eklenir.
         /// </summary>
-        public static CatalogLoadResult Parse(string json, string baseFolder)
+        public static CatalogLoadResult Parse(string json, string baseFolder, string installRoot)
         {
             var result = new CatalogLoadResult();
             AppCatalogJson file;
             try
             {
-                string clean = (json ?? "").TrimStart('﻿');
+                string clean = (json ?? "").TrimStart('\uFEFF');
                 if (clean.Trim().Length == 0)
                 {
                     result.Error = "Uygulama listesi boş.";
@@ -136,9 +170,11 @@ namespace Hangar
 
                 string path = Trim(j.Path);
                 string url = Trim(j.Url);
+                string folder = Trim(j.Folder);
+                string exe = Trim(j.Exe);
                 AppKind kind;
                 string kindText = Trim(j.Kind);
-                if (kindText == null) kind = (path == null && url != null) ? AppKind.Web : AppKind.Desktop;
+                if (kindText == null) kind = (path == null && folder == null && url != null) ? AppKind.Web : AppKind.Desktop;
                 else if (TextFold.Fold(kindText) == "web") kind = AppKind.Web;
                 else if (TextFold.Fold(kindText) == "masaustu") kind = AppKind.Desktop;
                 else
@@ -147,7 +183,21 @@ namespace Hangar
                     continue;
                 }
 
-                if (kind == AppKind.Desktop && path == null) { result.Problems.Add(label + ": çalıştırma yolu (\"yol\") yok; atlandı."); continue; }
+                if (kind == AppKind.Desktop && folder == null && path == null)
+                {
+                    result.Problems.Add(label + ": uygulama klasörü (\"klasor\") ya da yolu (\"yol\") yok; atlandı.");
+                    continue;
+                }
+                if (kind == AppKind.Desktop && folder != null)
+                {
+                    if (exe == null) { result.Problems.Add(label + ": klasördeki exe (\"exe\") yazılmamış; atlandı."); continue; }
+                    exe = exe.Trim('"').Replace('/', '\\').TrimStart('\\');
+                    if (System.IO.Path.IsPathRooted(exe) || exe.Split('\\').Any(p => p == ".."))
+                    {
+                        result.Problems.Add(label + ": \"exe\" klasörün içindeki yeri olmalı (ör. \"Vision.exe\" ya da \"bin\\\\Logger.exe\"); atlandı.");
+                        continue;
+                    }
+                }
                 if (kind == AppKind.Web && url == null) { result.Problems.Add(label + ": web adresi (\"adres\") yok; atlandı."); continue; }
 
                 int max = j.MaxInstances;
@@ -166,20 +216,34 @@ namespace Hangar
                 if (j.Roles != null)
                     foreach (string r in j.Roles) { string t = Trim(r); if (t != null) roles.Add(t); }
 
-                result.Apps.Add(new AppEntry
+                var entry = new AppEntry
                 {
                     Id = unique,
                     Name = name,
                     Description = Trim(j.Description) ?? "",
                     Kind = kind,
-                    Path = kind == AppKind.Desktop ? ResolveFile(path, baseFolder) : null,
                     Arguments = Trim(j.Arguments) ?? "",
-                    WorkingDirectory = Trim(j.WorkingDirectory) != null ? ResolveFile(Trim(j.WorkingDirectory), baseFolder) : null,
                     Url = kind == AppKind.Web ? url : null,
                     IconPath = Trim(j.Icon) != null ? ResolveFile(Trim(j.Icon), baseFolder) : null,
                     Roles = roles.AsReadOnly(),
                     MaxInstances = max,
-                });
+                };
+                if (kind == AppKind.Desktop && folder != null)
+                {
+                    // Ortak klasörden yüklenen uygulama: yerel kopyadaki exe çalıştırılır (G5.1). Yerel klasör adı ASCII kimlik.
+                    entry.SourceFolder = ResolveFile(folder, baseFolder);
+                    entry.ExeRelative = exe;
+                    entry.InstallFolder = System.IO.Path.Combine(installRoot ?? "", unique);
+                    entry.Path = System.IO.Path.Combine(entry.InstallFolder, exe);
+                    string wd = Trim(j.WorkingDirectory);
+                    entry.WorkingDirectory = wd != null ? System.IO.Path.Combine(entry.InstallFolder, wd) : null;
+                }
+                else if (kind == AppKind.Desktop)
+                {
+                    entry.Path = ResolveFile(path, baseFolder);
+                    entry.WorkingDirectory = Trim(j.WorkingDirectory) != null ? ResolveFile(Trim(j.WorkingDirectory), baseFolder) : null;
+                }
+                result.Apps.Add(entry);
             }
             return result;
         }

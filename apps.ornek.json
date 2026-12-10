@@ -4,8 +4,8 @@
       "kimlik": "vision",
       "ad": "Vision",
       "aciklama": "Donanım kartlarına telnet ile bağlanma, çoklu kart izleme ve kart dosya gezgini.",
-      "tur": "masaustu",
-      "yol": "C:\\Araclar\\Vision\\Vision.exe",
+      "klasor": "\\\\18.210.6.81\\HangarUygulamalari\\Vision",
+      "exe": "Vision.exe",
       "roller": ["herkes"],
       "maksPencere": 1
     },
@@ -13,19 +13,17 @@
       "kimlik": "salter",
       "ad": "Şalter",
       "aciklama": "ATEN PDU cihazlarını izleme ve 16 çıkışı uzaktan açıp kapatma (SNMP).",
-      "tur": "masaustu",
-      "yol": "C:\\Araclar\\Salter\\Salter.exe",
-      "roller": ["herkes"],
-      "maksPencere": 1
+      "klasor": "\\\\18.210.6.81\\HangarUygulamalari\\Salter",
+      "exe": "Salter.exe",
+      "roller": ["herkes"]
     },
     {
       "kimlik": "logger",
       "ad": "Logger",
       "aciklama": "Kayıt uygulaması.",
-      "tur": "masaustu",
-      "yol": "C:\\Araclar\\Logger\\Logger.exe",
-      "roller": ["herkes"],
-      "maksPencere": 1
+      "klasor": "\\\\18.210.6.81\\HangarUygulamalari\\Logger",
+      "exe": "Logger.exe",
+      "roller": ["herkes"]
     },
     {
       "kimlik": "konfigurasyon-kontrol",

@@ -18,6 +18,8 @@ namespace Hangar
         OpenedInBrowser,
         /// <summary>Exe bulunamadı.</summary>
         NotFound,
+        /// <summary>Ortak klasörden yüklenen uygulama bu bilgisayarda yok; önce yüklenmeli (G5.1).</summary>
+        NotInstalled,
         /// <summary>Başlatma / tarayıcı açma hata verdi.</summary>
         Failed,
     }
@@ -32,7 +34,7 @@ namespace Hangar
 
         public bool IsError
         {
-            get { return Outcome == LaunchOutcome.NotFound || Outcome == LaunchOutcome.Failed || Outcome == LaunchOutcome.NoWindow; }
+            get { return Outcome == LaunchOutcome.NotFound || Outcome == LaunchOutcome.Failed || Outcome == LaunchOutcome.NoWindow || Outcome == LaunchOutcome.NotInstalled; }
         }
 
         public LaunchResult(LaunchOutcome outcome, string message, int processId)
@@ -55,10 +57,12 @@ namespace Hangar
     {
         public AppEntry App;
         public IList<RunningInstance> Instances = new RunningInstance[0];
+        /// <summary>Bu bilgisayarda yüklü mü (ortak klasörden yüklenmeyen uygulamalar hep yüklü sayılır).</summary>
+        public bool Installed = true;
 
         public bool IsOpen { get { return Instances.Count > 0; } }
         /// <summary>Başka pencere açılabilir mi (maksPencere sınırı).</summary>
-        public bool CanOpenAnother { get { return App.Kind == AppKind.Web || Instances.Count < App.MaxInstances; } }
+        public bool CanOpenAnother { get { return App.Kind == AppKind.Web || (Installed && Instances.Count < App.MaxInstances); } }
     }
 
     /// <summary>
@@ -85,8 +89,8 @@ namespace Hangar
         public LaunchResult Activate(AppEntry app)
         {
             if (app.Kind == AppKind.Web) return OpenWeb(app);
-            if (!_host.FileExists(app.Path))
-                return Log(app, new LaunchResult(LaunchOutcome.NotFound, app.Name + " bulunamadı: " + app.Path, 0));
+            LaunchResult missing = CheckExe(app);
+            if (missing != null) return missing;
 
             IList<RunningInstance> running = FindInstances(app);
             if (running.Count > 0)
@@ -105,8 +109,8 @@ namespace Hangar
         public LaunchResult StartNew(AppEntry app)
         {
             if (app.Kind == AppKind.Web) return OpenWeb(app);
-            if (!_host.FileExists(app.Path))
-                return Log(app, new LaunchResult(LaunchOutcome.NotFound, app.Name + " bulunamadı: " + app.Path, 0));
+            LaunchResult missing = CheckExe(app);
+            if (missing != null) return missing;
             int count = FindInstances(app).Count;
             if (count >= app.MaxInstances)
             {
@@ -114,6 +118,15 @@ namespace Hangar
                 return Log(app, new LaunchResult(LaunchOutcome.LimitReached, app.Name + " " + limit + " açılabilir", 0));
             }
             return StartProcess(app);
+        }
+
+        /// <summary>Exe yoksa sonucu döner: yüklenmemiş (ortak klasörden) ya da bulunamadı (doğrudan yol).</summary>
+        private LaunchResult CheckExe(AppEntry app)
+        {
+            if (_host.FileExists(app.Path)) return null;
+            if (app.IsManaged)
+                return new LaunchResult(LaunchOutcome.NotInstalled, app.Name + " bu bilgisayarda yüklü değil", 0);
+            return Log(app, new LaunchResult(LaunchOutcome.NotFound, app.Name + " bulunamadı: " + app.Path, 0));
         }
 
         /// <summary>Pencereyi öne getirir (Açık uygulamalar listesindeki düğme).</summary>
@@ -159,7 +172,11 @@ namespace Hangar
         public IList<AppState> Snapshot(IList<AppEntry> apps)
         {
             var list = new List<AppState>(apps.Count);
-            foreach (AppEntry a in apps) list.Add(new AppState { App = a, Instances = FindInstances(a) });
+            foreach (AppEntry a in apps)
+            {
+                bool installed = a.Kind != AppKind.Desktop || !a.IsManaged || _host.FileExists(a.Path);
+                list.Add(new AppState { App = a, Installed = installed, Instances = installed ? FindInstances(a) : new RunningInstance[0] });
+            }
             return list;
         }
 
@@ -213,8 +230,8 @@ namespace Hangar
         }
     }
 
-    /// <summary>Kart listesindeki süzgeç: Tümü / Açık / Kapalı.</summary>
-    public enum AppFilterKind { All = 0, Open = 1, Closed = 2 }
+    /// <summary>Kart listesindeki süzgeç: Tümü / Yüklü / Açık (G4.2, G5.3).</summary>
+    public enum AppFilterKind { All = 0, Installed = 1, Open = 2 }
 
     /// <summary>Arama kutusu ve süzgece göre gösterilecek kartları seçer (arayüzden bağımsız, test edilir).</summary>
     public static class AppFilter
@@ -226,7 +243,7 @@ namespace Hangar
             foreach (AppState s in states)
             {
                 if (kind == AppFilterKind.Open && !s.IsOpen) continue;
-                if (kind == AppFilterKind.Closed && s.IsOpen) continue;
+                if (kind == AppFilterKind.Installed && !s.Installed) continue;
                 if (q.Length > 0 && !Matches(s.App, q)) continue;
                 list.Add(s);
             }

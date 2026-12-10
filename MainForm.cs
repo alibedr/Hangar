@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Hangar
@@ -33,7 +35,7 @@ namespace Hangar
         private readonly Panel _titleArea = new Panel();
         private readonly Label _title = new Label();
         private readonly Label _subtitle = new Label();
-        private readonly SegmentFilter _filter = new SegmentFilter("Tümü", "Açık", "Kapalı");
+        private readonly SegmentFilter _filter = new SegmentFilter("Tümü", "Yüklü", "Açık");
         private readonly Label _banner = new Label();
         private readonly FlowLayoutPanel _cards = new FlowLayoutPanel();
         private readonly Label _empty = new Label();
@@ -42,13 +44,16 @@ namespace Hangar
         private readonly FooterBar _status = new FooterBar();
         private readonly Toast _toast = new Toast();
         private readonly ToolTip _tips = new ToolTip();
-        private readonly Timer _poll = new Timer();
+        private readonly System.Windows.Forms.Timer _poll = new System.Windows.Forms.Timer();
 
         private CatalogLoadResult _catalog = new CatalogLoadResult();
         private List<AppEntry> _apps = new List<AppEntry>();
         private readonly Dictionary<string, AppCard> _cardById = new Dictionary<string, AppCard>();
         private IList<AppState> _states = new List<AppState>();
         private AppCard _menuCard;
+        private bool _loading;
+        /// <summary>Süren yüklemeler: uygulama kimliği → iptal anahtarı.</summary>
+        private readonly Dictionary<string, CancellationTokenSource> _installs = new Dictionary<string, CancellationTokenSource>();
 
         public MainForm(AppLauncher launcher, AppSettings settings, string settingsPath)
         {
@@ -98,7 +103,7 @@ namespace Hangar
             _title.Font = Theme.Title;
             _title.AutoSize = true;
             _title.Location = new Point(0, 0);
-            _subtitle.Text = "Kapalı bir uygulamayı açın, açık olanı öne getirin. Her uygulama tek pencerede çalışır.";
+            _subtitle.Text = "Bu bilgisayarda olmayan uygulamayı Yükle ile alın; kapalı olanı açın, açık olanı öne getirin.";
             _subtitle.AutoSize = true;
             _subtitle.Location = new Point(2, 40);
             _filter.SelectedIndexChanged += (s, e) => ApplyFilter();
@@ -161,6 +166,13 @@ namespace Hangar
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (_installs.Count > 0)
+            {
+                var answer = MessageBox.Show(this, "Süren bir yükleme var. Yükleme iptal edilip Hangar kapatılsın mı?",
+                    AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.Yes) { e.Cancel = true; return; }
+                foreach (CancellationTokenSource c in _installs.Values) c.Cancel();
+            }
             _poll.Stop();
             SaveBounds();
             base.OnFormClosing(e);
@@ -219,25 +231,53 @@ namespace Hangar
 
         // ---------- Uygulama listesi ----------
 
-        /// <summary>apps.json'u (yeniden) okur ve kartları kurar. İlk açılışta dosya yoksa örnek liste yazılır (G2.2).</summary>
-        private void LoadCatalog(bool firstLoad)
+        /// <summary>
+        /// Ana listeyi (sanal makinedeki apps.json) arka planda okur; ulaşılamazsa yerel kopyayı kullanır (G5.2) ve kartları
+        /// kurar. Ağ klasörü cevap vermediğinde Windows uzun süre bekleyebilir; arayüz bu sırada donmaz.
+        /// </summary>
+        private async void LoadCatalog(bool firstLoad)
         {
-            string path = AppCatalogStore.ResolvePath();
-            bool created = false;
-            try { created = AppCatalogStore.EnsureExample(path); }
-            catch (Exception ex) { ErrorText.LogTechnical("örnek apps.json yazılamadı (" + path + ")", ex); }
-
-            _catalog = AppCatalogStore.Load(path);
-            _apps = _catalog.Apps;
-            AppIcons.Clear();
-            BuildCards();
-            UpdateBanner();
-            RefreshState();
-            _status.InfoText = _apps.Count + " uygulama · " + path;
+            if (_loading) return;
+            _loading = true;
+            string remote = _settings.CatalogPath;
+            _status.InfoText = "Uygulama listesi okunuyor: " + remote;
             _status.Invalidate();
+            try
+            {
+                CatalogLoadResult r = await Task.Run(() => AppCatalogStore.LoadWithFallback(remote, LocalPaths.CatalogCache, LocalPaths.InstallRoot));
+                if (IsDisposed) return;
+                _catalog = r;
+                _apps = r.Apps;
+                AppIcons.Clear();
+                BuildCards();
+                UpdateBanner();
+                RefreshState();
+                if (!firstLoad)
+                {
+                    if (r.Error != null) _toast.ShowMessage("Uygulama listesi okunamadı", true);
+                    else if (r.FromCache) _toast.ShowMessage("Ortak klasöre ulaşılamadı; yerel kopya kullanılıyor", true);
+                    else _toast.ShowMessage("Uygulama listesi yenilendi (" + _apps.Count + " uygulama)", false);
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("uygulama listesi yüklenemedi", ex);
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
 
-            if (created) _toast.ShowMessage("Örnek uygulama listesi oluşturuldu. Menü → Uygulama listesini düzenle", false);
-            else if (!firstLoad) _toast.ShowMessage(_catalog.Error == null ? "Uygulama listesi yenilendi (" + _apps.Count + " uygulama)" : "Uygulama listesi okunamadı", _catalog.Error != null);
+        private void UpdateStatusText()
+        {
+            int installed = _states.Count(x => x.App.Kind == AppKind.Desktop && x.App.IsManaged && x.Installed);
+            int managed = _apps.Count(x => x.IsManaged);
+            string source = _catalog.FromCache
+                ? "Liste: yerel kopya (" + (_catalog.CacheTime == DateTime.MinValue ? "?" : _catalog.CacheTime.ToString("dd.MM.yyyy HH:mm")) + ")"
+                : "Liste: " + (_catalog.Path ?? _settings.CatalogPath);
+            _status.InfoText = _apps.Count + " uygulama" + (managed > 0 ? " · " + installed + " yüklü" : "") + " · " + source;
+            _status.Invalidate();
         }
 
         private void BuildCards()
@@ -249,7 +289,7 @@ namespace Hangar
             foreach (AppEntry app in _apps)
             {
                 var card = new AppCard(app, AppIcons.Load(app));
-                card.ActivateRequested += (s, e) => Activate(((AppCard)s).App);
+                card.ActivateRequested += (s, e) => OnCardAction((AppCard)s);
                 card.ContextMenuStrip = _cardMenu;
                 _tips.SetToolTip(card, app.Kind == AppKind.Web ? app.Url : app.Path);
                 _cardById[app.Id] = card;
@@ -263,9 +303,16 @@ namespace Hangar
         {
             if (_catalog.Error != null)
             {
-                _banner.Text = _catalog.Error + "   Düzeltmek için Menü → Uygulama listesini düzenle; sonra F5.";
+                _banner.Text = _catalog.Error + "   Ağ bağlantısını kontrol edip F5'e basın.";
                 _banner.ForeColor = Theme.Bad;
                 _banner.BackColor = Theme.BadBg;
+                _banner.Height = 40;
+            }
+            else if (_catalog.FromCache)
+            {
+                _banner.Text = "Ortak klasöre ulaşılamadı; son alınan liste gösteriliyor. Yüklü uygulamalar açılabilir, yeni yükleme yapılamaz. (F5: yeniden dene)";
+                _banner.ForeColor = Theme.Warn;
+                _banner.BackColor = Theme.WarnBg;
                 _banner.Height = 40;
             }
             else if (_catalog.Problems.Count > 0)
@@ -284,8 +331,12 @@ namespace Hangar
 
         private void ShowProblems()
         {
-            if (_catalog.Error == null && _catalog.Problems.Count == 0) return;
-            string text = _catalog.Error ?? string.Join(Environment.NewLine, _catalog.Problems.Select(p => "• " + p));
+            if (_catalog.Error == null && !_catalog.FromCache && _catalog.Problems.Count == 0) return;
+            var lines = new List<string>();
+            if (_catalog.Error != null) lines.Add(_catalog.Error);
+            if (_catalog.FromCache && _catalog.RemoteError != null) lines.Add(_catalog.RemoteError);
+            lines.AddRange(_catalog.Problems.Select(p => "• " + p));
+            string text = string.Join(Environment.NewLine, lines);
             MessageBox.Show(this, text + Environment.NewLine + Environment.NewLine + "Dosya: " + _catalog.Path,
                 AppInfo.Name + " — uygulama listesi", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -315,6 +366,7 @@ namespace Hangar
             }
             _running.SetItems(items);
             LayoutSide();
+            UpdateStatusText();
         }
 
         private void ApplyFilter()
@@ -323,17 +375,79 @@ namespace Hangar
             var ids = new HashSet<string>(visible.Select(s => s.App.Id));
             _cards.SuspendLayout();
             foreach (KeyValuePair<string, AppCard> kv in _cardById) kv.Value.Visible = ids.Contains(kv.Key);
-            if (_apps.Count == 0) _empty.Text = _catalog.Error != null ? "Uygulama listesi okunamadı." : "Uygulama listesi boş. Menü → Uygulama listesini düzenle.";
-            else _empty.Text = _search.Box.Text.Trim().Length > 0 ? "Aramaya uyan uygulama yok." : (_filter.SelectedIndex == 1 ? "Şu an açık uygulama yok." : "Kapalı uygulama yok.");
+            if (_apps.Count == 0) _empty.Text = _catalog.Error != null ? "Uygulama listesi okunamadı." : "Uygulama listesi boş.";
+            else _empty.Text = _search.Box.Text.Trim().Length > 0 ? "Aramaya uyan uygulama yok." : (_filter.SelectedIndex == 1 ? "Bu bilgisayarda yüklü uygulama yok. Tümü'nden bir uygulamayı Yükle ile alın." : "Şu an açık uygulama yok.");
             _empty.Visible = ids.Count == 0;
             _cards.ResumeLayout(true);
         }
 
         // ---------- İşlemler ----------
 
+        /// <summary>Kart düğmesi / çift tık: yükleniyorsa iptal, yüklü değilse yükle, değilse aç / öne getir.</summary>
+        private void OnCardAction(AppCard card)
+        {
+            CancellationTokenSource running;
+            if (_installs.TryGetValue(card.App.Id, out running)) { running.Cancel(); return; }
+            AppState st = card.State;
+            if (st != null && !st.Installed) { Install(card); return; }
+            Activate(card.App);
+        }
+
         private void Activate(AppEntry app)
         {
-            ShowResult(_launcher.Activate(app));
+            LaunchResult r = _launcher.Activate(app);
+            AppCard card;
+            if (r.Outcome == LaunchOutcome.NotInstalled && _cardById.TryGetValue(app.Id, out card)) { Install(card); return; }
+            ShowResult(r);
+        }
+
+        /// <summary>Uygulama klasörünü arka planda yerele kopyalar (G5.1); kartta ilerleme gösterilir, düğme İptal olur.</summary>
+        private async void Install(AppCard card)
+        {
+            AppEntry app = card.App;
+            if (_installs.ContainsKey(app.Id)) return;
+            if (_launcher.FindInstances(app).Count > 0)
+            {
+                _toast.ShowMessage(app.Name + " açıkken yeniden yüklenemez; önce kapatın", true);
+                return;
+            }
+            var cts = new CancellationTokenSource();
+            _installs[app.Id] = cts;
+            card.Installing = true;
+            IProgress<int> ui = new Progress<int>(pct => { if (!card.IsDisposed) card.Percent = pct; });
+            int last = -1;
+            Action<InstallProgress> report = p => { int pct = p.Percent; if (pct != last) { last = pct; ui.Report(pct); } };
+            InstallResult r;
+            try
+            {
+                r = await Task.Run(() => AppInstaller.Install(app, report, cts.Token));
+            }
+            finally
+            {
+                _installs.Remove(app.Id);
+                cts.Dispose();
+                if (!card.IsDisposed) card.Installing = false;
+            }
+            if (IsDisposed) return;
+            _toast.ShowMessage(r.Message, !r.Ok && !r.Cancelled);
+            RefreshState();
+        }
+
+        private void Uninstall(AppEntry app)
+        {
+            if (_launcher.FindInstances(app).Count > 0)
+            {
+                _toast.ShowMessage(app.Name + " açık; kaldırmadan önce kapatın", true);
+                return;
+            }
+            var answer = MessageBox.Show(this,
+                app.Name + " bu bilgisayardan kaldırılsın mı?" + Environment.NewLine + Environment.NewLine +
+                "Yalnız yerel kopya silinir; uygulamanın ayarları ve ortak klasördeki asıl dosyalar kalır. İstediğiniz zaman yeniden yükleyebilirsiniz.",
+                AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+            InstallResult r = AppInstaller.Uninstall(app);
+            _toast.ShowMessage(r.Message, !r.Ok);
+            RefreshState();
         }
 
         private void ShowResult(LaunchResult r)
@@ -356,8 +470,8 @@ namespace Hangar
         {
             _menu.Renderer = new ThemedMenuRenderer();
             _menu.Items.Add("Uygulama listesini yenile (F5)", null, (s, e) => LoadCatalog(false));
-            _menu.Items.Add("Uygulama listesini düzenle (apps.json)", null, (s, e) => EditCatalog());
-            _menu.Items.Add("Uygulama listesinin klasörünü aç", null, (s, e) => OpenFolder(Path.GetDirectoryName(AppCatalogStore.ResolvePath()), null));
+            _menu.Items.Add("Ortak klasörü aç", null, (s, e) => OpenFolder(SafeDir(_settings.CatalogPath), null));
+            _menu.Items.Add("Yüklü uygulamaların klasörünü aç", null, (s, e) => OpenFolder(LocalPaths.InstallRoot, null));
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Kayıt klasörünü aç (logs)", null, (s, e) => OpenFolder(ErrorText.LogFolder, null));
             _menu.Items.Add(new ToolStripSeparator());
@@ -365,38 +479,46 @@ namespace Hangar
 
             _cardMenu.Renderer = new ThemedMenuRenderer();
             var open = new ToolStripMenuItem("Aç / öne getir", null, (s, e) => { if (_menuCard != null) Activate(_menuCard.App); });
+            var install = new ToolStripMenuItem("Yükle", null, (s, e) => { if (_menuCard != null) Install(_menuCard); });
             var newWin = new ToolStripMenuItem("Yeni pencere aç", null, (s, e) => { if (_menuCard != null) ShowResult(_launcher.StartNew(_menuCard.App)); });
+            var shortcut = new ToolStripMenuItem("Masaüstüne kısayol koy", null, (s, e) =>
+            {
+                if (_menuCard == null) return;
+                InstallResult r = AppInstaller.CreateDesktopShortcut(_menuCard.App);
+                _toast.ShowMessage(r.Message, !r.Ok);
+            });
             var location = new ToolStripMenuItem("Dosya konumunu aç", null, (s, e) => { if (_menuCard != null) OpenFolder(Path.GetDirectoryName(_menuCard.App.Path), _menuCard.App.Path); });
             var copyUrl = new ToolStripMenuItem("Adresi kopyala", null, (s, e) => { if (_menuCard != null) { Clipboard.SetText(_menuCard.App.Url); _toast.ShowMessage("Adres kopyalandı", false); } });
-            _cardMenu.Items.AddRange(new ToolStripItem[] { open, newWin, location, copyUrl });
+            var uninstallSep = new ToolStripSeparator();
+            var uninstall = new ToolStripMenuItem("Bu bilgisayardan kaldır", null, (s, e) => { if (_menuCard != null) Uninstall(_menuCard.App); });
+            _cardMenu.Items.AddRange(new ToolStripItem[] { open, install, newWin, shortcut, location, copyUrl, uninstallSep, uninstall });
             _cardMenu.Opening += (s, e) =>
             {
                 _menuCard = _cardMenu.SourceControl as AppCard;
                 if (_menuCard == null) { e.Cancel = true; return; }
                 AppEntry a = _menuCard.App;
-                bool desktop = a.Kind == AppKind.Desktop;
-                newWin.Visible = desktop && a.MaxInstances > 1;
                 AppState st = _menuCard.State;
+                bool desktop = a.Kind == AppKind.Desktop;
+                bool installed = st == null || st.Installed;
+                bool busy = _installs.ContainsKey(a.Id);
+                open.Visible = installed;
+                open.Enabled = !busy;
+                install.Visible = desktop && a.IsManaged && !installed;
+                install.Enabled = !busy;
+                newWin.Visible = desktop && installed && a.MaxInstances > 1;
                 newWin.Enabled = st == null || st.CanOpenAnother;
-                location.Visible = desktop;
+                shortcut.Visible = desktop && installed;
+                location.Visible = desktop && installed;
                 copyUrl.Visible = !desktop;
+                uninstallSep.Visible = uninstall.Visible = desktop && a.IsManaged && installed;
+                uninstall.Enabled = !busy;
             };
         }
 
-        private void EditCatalog()
+        private static string SafeDir(string path)
         {
-            string path = AppCatalogStore.ResolvePath();
-            try
-            {
-                AppCatalogStore.EnsureExample(path);
-                Process.Start(new ProcessStartInfo("notepad.exe", "\"" + path + "\"") { UseShellExecute = true });
-                _toast.ShowMessage("Kaydettikten sonra F5 ile listeyi yenileyin", false);
-            }
-            catch (Exception ex)
-            {
-                ErrorText.LogTechnical("apps.json düzenlemeye açılamadı (" + path + ")", ex);
-                _toast.ShowMessage("Uygulama listesi açılamadı: " + path, true);
-            }
+            try { return Path.GetDirectoryName(path); }
+            catch { return path; }
         }
 
         private void OpenFolder(string folder, string selectFile)
@@ -422,7 +544,8 @@ namespace Hangar
         {
             MessageBox.Show(this, AppInfo.Name + " v" + AppInfo.Version + " — " + AppInfo.Tagline + Environment.NewLine +
                 "Şirket içi uygulamaları tek yerden açar." + Environment.NewLine + Environment.NewLine +
-                "Uygulama listesi: " + AppCatalogStore.ResolvePath() + Environment.NewLine +
+                "Ana uygulama listesi: " + _settings.CatalogPath + Environment.NewLine +
+                "Yüklenen uygulamalar: " + LocalPaths.InstallRoot + Environment.NewLine +
                 "Ayarlar: " + _settingsPath + Environment.NewLine +
                 "Kayıtlar: " + ErrorText.LogFolder + Environment.NewLine + Environment.NewLine + AppInfo.Copyright,
                 "Hakkında", MessageBoxButtons.OK, MessageBoxIcon.Information);

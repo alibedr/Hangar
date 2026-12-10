@@ -8,8 +8,9 @@ using System.Windows.Forms;
 namespace Hangar
 {
     /// <summary>
-    /// Uygulama listesinde bir uygulamanın kartı (G4.1): simge, ad, tür, açıklama, durum rozeti ve tek düğme
-    /// (kapalıysa "Aç", açıksa "Öne getir"). Karta çift tıklamak da düğmeye basmakla aynıdır.
+    /// Uygulama listesinde bir uygulamanın kartı (G4.1, G5.3): simge, ad, tür, açıklama, durum rozeti ve tek düğme
+    /// (yüklü değilse "Yükle", yüklenirken "İptal", kapalıysa "Aç", açıksa "Öne getir"). Karta çift tıklamak da düğmeye
+    /// basmakla aynıdır; ne yapılacağına MainForm karar verir.
     /// </summary>
     public sealed class AppCard : Control
     {
@@ -21,6 +22,8 @@ namespace Hangar
         private readonly FlatButton _action;
         private AppState _state;
         private bool _hover;
+        private bool _installing;
+        private int _percent;
 
         /// <summary>Ana düğmeye (ya da karta çift) tıklandı.</summary>
         public event EventHandler ActivateRequested;
@@ -51,17 +54,38 @@ namespace Hangar
             get { return _state; }
             set
             {
-                bool changed = _state == null || value == null || _state.Instances.Count != value.Instances.Count;
+                bool changed = _state == null || value == null || _state.Instances.Count != value.Instances.Count || _state.Installed != value.Installed;
                 _state = value;
                 if (changed) { UpdateButton(); Invalidate(); }
             }
         }
 
+        /// <summary>Yükleme sürüyor mu (kartta ilerleme çubuğu ve İptal düğmesi).</summary>
+        public bool Installing
+        {
+            get { return _installing; }
+            set { if (_installing == value) return; _installing = value; _percent = 0; UpdateButton(); Invalidate(); }
+        }
+
+        /// <summary>Yükleme yüzdesi (0–100).</summary>
+        public int Percent
+        {
+            get { return _percent; }
+            set { int v = Math.Max(0, Math.Min(100, value)); if (v == _percent) return; _percent = v; Invalidate(); }
+        }
+
+        private bool Installed { get { return _state == null || _state.Installed; } }
+
         private void UpdateButton()
         {
             bool open = _state != null && _state.IsOpen;
-            _action.Text = _app.Kind == AppKind.Web ? "Aç" : (open ? "Öne getir" : "Aç");
-            _action.Kind = open ? ButtonKind.Secondary : ButtonKind.Primary;
+            if (_installing) { _action.Text = "İptal"; _action.Kind = ButtonKind.Secondary; }
+            else if (!Installed) { _action.Text = "Yükle"; _action.Kind = ButtonKind.Primary; }
+            else
+            {
+                _action.Text = _app.Kind == AppKind.Web ? "Aç" : (open ? "Öne getir" : "Aç");
+                _action.Kind = open ? ButtonKind.Secondary : ButtonKind.Primary;
+            }
             _action.AccessibleName = _action.Text + ": " + _app.Name;
             _action.SizeToContent();
             PerformLayout();
@@ -127,11 +151,19 @@ namespace Hangar
 
             int divY = Height - 72;
             using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, 18, divY, Width - 18, divY);
+            if (_installing)
+            {
+                var bar = new RectangleF(18, divY - 2, Width - 36, 4);
+                Theme.FillRounded(g, Theme.Card2, bar, 2);
+                if (_percent > 0) Theme.FillRounded(g, Theme.Accent, new RectangleF(bar.X, bar.Y, bar.Width * _percent / 100f, bar.Height), 2);
+            }
 
             // Durum rozeti
             string chip;
             Color chipFg, chipBg;
             if (_app.Kind == AppKind.Web) { chip = "Tarayıcıda"; chipFg = Theme.Off; chipBg = Theme.OffBg; }
+            else if (_installing) { chip = "Yükleniyor %" + _percent; chipFg = Theme.Accent; chipBg = Theme.AccentBg; }
+            else if (!Installed) { chip = "Yüklü değil"; chipFg = Theme.Off; chipBg = Theme.OffBg; }
             else if (open)
             {
                 int n = _state.Instances.Count;
