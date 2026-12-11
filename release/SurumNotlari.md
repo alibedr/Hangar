@@ -1,4 +1,4 @@
-# Hangar 0.1 — Sürüm notları
+# Hangar 0.2 — Sürüm notları
 
 **Yayın tarihi:** —
 
@@ -20,21 +20,4 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 
 ### Eklenenler
 
-- Uygulamalar kartlar hâlinde gösterilir ve tek tıklamayla açılır.
-- Uygulamalar ortak klasörden tek tıklamayla bilgisayara yüklenir ve oradan çalışır.
-- Ortak klasöre ulaşılamadığında son alınan listeyle çalışılır; yüklü uygulamalar açılabilir.
-- Yüklü uygulamalar için masaüstüne kısayol konabilir, uygulama bilgisayardan kaldırılabilir.
-- Açık bir uygulamaya tıklayınca yeni kopya açılmaz, penceresi öne gelir.
-- Hangar dışından açılmış uygulamalar da tanınır.
-- Sağdaki listede açık uygulamalar görünür; buradan öne getirilir ya da kapatılır.
-- Web arayüzlü uygulamalar tarayıcıda açılır.
-- Uygulamalar adına ya da açıklamasına göre aranabilir; tümü, yüklü olanlar ya da açık olanlar listelenebilir.
-- Koyu ve açık tema arasında geçiş yapılabilir.
-- Hangar ortak klasörde yeni sürümü görünce sorar ve tek tıklamayla kendini günceller.
-- Güncellemeden sonraki ilk açılışta bu sürümde gelenler gösterilir; aynı notlara **Menü → Sürüm notları** ile de ulaşılır.
-- **Menü → Güncellemeleri denetle** ile Hangar'ın ve yüklü uygulamaların yeni sürümüne hemen bakılabilir.
-- Hangar penceresi kapatılınca Hangar bildirim alanında çalışmaya devam eder; simgesinden yeniden açılır.
-- Arka plandaki Hangar yeni sürümünü bulunca bildirim verir.
-- Yüklü bir uygulamanın ortak klasörde yeni sürümü varsa kartında yazar ve güncellemek için sorulur.
-- Uygulama güncellenirken eski sürümü saklanır; sorun olursa kartın menüsünden önceki sürüme dönülebilir.
-- Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.
+- Bu bir deneme sürümüdür; yalnız Hangar'ın kendini güncellemesini denemek için hazırlandı.
