@@ -67,7 +67,7 @@ namespace Hangar
         }
 
         /// <summary>Ortak klasörde daha yeni sürüm (G8.1); kartta "güncelleme var" yazılır. null: güncel.</summary>
-        public AppUpdateInfo Update
+        public AppUpdateInfo PendingUpdate
         {
             get { return _update; }
             set { _update = value; Invalidate(); }

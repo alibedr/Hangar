@@ -325,7 +325,7 @@ namespace Hangar
         private void ApplyUpdatesToCards()
         {
             foreach (AppCard card in _cardById.Values)
-                card.Update = _appUpdates.FirstOrDefault(u => u.App.Id == card.App.Id);
+                card.PendingUpdate = _appUpdates.FirstOrDefault(u => u.App.Id == card.App.Id);
         }
 
         private AppUpdateInfo UpdateFor(AppEntry app)
