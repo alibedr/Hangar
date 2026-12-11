@@ -19,6 +19,15 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
+### Uygulama sürüm notları
+
+- [ ] Uygulamanın ortak klasöründe exe'nin yanındaki `SurumNotlari.md` (biçim:
+  [Yardim/UygulamaSurumNotlariSablonu.md](Yardim/UygulamaSurumNotlariSablonu.md)) Hangar'da gösterilir: güncelleme
+  penceresinde her uygulamanın yanında "Neler yeni", kartın sağ tık menüsünde "Sürüm notları". Başlıktaki sürüm exe'ninkiyle
+  tutmazsa hatalar.log'a not düşülür; biçime uymayan dosya düz metin gösterilir; farklı ad `apps.json`'da `notlar` alanıyla.
+  Açık soru: güncellemeden sonra notlar kendiliğinden açılsın mı, yalnız menüden mi?
+  - *Kaynak:* Ali Bedir · 11.12.2026 — Şablon repoya eklendi; bir sonraki derlemeyle bir kerelik ayrıca verilecek.
+
 ### Bağlantısız bilgisayarlar için taşınabilir paket
 
 - [ ] **Pakete aktarma:** Bağlı bilgisayarda Menü → "Yüklü uygulamaları pakete aktar…". Açılan ekranda yüklü

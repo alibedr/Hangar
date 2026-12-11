@@ -26,6 +26,7 @@ Start with [`../CLAUDE.md`](../CLAUDE.md) (Claude Code) or [`../AGENTS.md`](../A
 | [`../README.md`](../README.md) | Turkish | Overview, `apps.json` format, build |
 | [`../Yardim/KullanimKilavuzu.md`](../Yardim/KullanimKilavuzu.md) | Turkish | User manual |
 | [`../Yardim/Gereksinimler.md`](../Yardim/Gereksinimler.md) | Turkish | Requirements G1–G…: what was asked, status, how it was met; version history |
+| [`../Yardim/UygulamaSurumNotlariSablonu.md`](../Yardim/UygulamaSurumNotlariSablonu.md) | Turkish | Template and rules for the `SurumNotlari.md` placed next to an app's exe on the share |
 | [`../YAPILACAKLAR.md`](../YAPILACAKLAR.md) | Turkish | Backlog, planned work, rejected requests |
 | [`../release/SurumNotlari.md`](../release/SurumNotlari.md) | Turkish | Release notes of the current version |
 
