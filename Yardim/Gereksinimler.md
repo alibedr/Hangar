@@ -82,7 +82,7 @@ belgeye eklenmeli ve durumu güncellenmelidir.
 | G5.2 | Ana liste sanal makinede; Hangar yerelde kopyasını tutsun, ulaşamazsa onu kullansın | Kısmen | `AppSettings.CatalogPath` (varsayılan `\\18.210.6.81\Hangar\apps.json`), `AppCatalogStore.LoadWithFallback`: okunursa `%LOCALAPPDATA%\Hangar\apps.json`'a kopyalanır; okunamaz ya da bozuksa kopya kullanılır, sarı uyarı. Arka planda okunur (ağ beklerken arayüz donmaz). Testler: `YerelKopya_*`. |
 | G5.3 | Yüklü uygulamalar Hangar'da ayrıca görünsün; uygulama açıklaması kullanıcıya ne işe yaradığını anlatsın | Karşılandı | Yüklü olup olmadığı yerel exe'ye bakılarak (`AppState.Installed`); kart: Yüklü değil → Yükle, Yükleniyor %n → İptal; süzgeç Tümü / Yüklü / Açık; `aciklama` kartta. |
 | G5.4 | Masaüstü kısayolu ve kaldırma | Kısmen | Sağ tık: Masaüstüne kısayol koy (`CreateDesktopShortcut`, WScript.Shell), Bu bilgisayardan kaldır (`Uninstall`; açık uygulama kaldırılamaz; yalnız Hangar'ın koyduğu kısayol silinir). |
-| G5.5 | Ortak klasördeki uygulamanın yeni sürümünün yerele alınması (uygulama güncellemesi) | Açık | Ürün sahibinin kararıyla şimdilik yapılmıyor (10.12.2026); YAPILACAKLAR.md. Geçici yol: kaldır + yükle. Hangar'ın kendi güncellemesi G6'dadır. |
+| G5.5 | Ortak klasördeki uygulamanın yeni sürümünün yerele alınması (uygulama güncellemesi) | Karşılandı | G8'de. |
 
 ### G6 — Hangar'ın kendini güncellemesi (0.1)
 
@@ -96,8 +96,27 @@ Vision'daki otomatik güncellemeyle aynı düşünce (Ali Bedir, 10.12.2026: "Bu
 | G6.4 | Güncellemeden sonra sürüm notları gösterilir | Kısmen | Exe'ye gömülü `release/SurumNotlari.md`'nin "Bu sürümde yeni" bölümü (`ReleaseNotes`, `WhatsNewDialog`): ilk açılışta bir kez (`AppSettings.LastSeenVersion`; yeni kurulumda gösterilmez), Menü → Sürüm notları ile her zaman. Testler: `ReleaseNotesTests` (gömülü notların bu sürüme ait ve kurallara uygun olması dahil). |
 | G6.5 | Hangar açık kaldıkça da haber verilsin; elle denetlenebilsin | Kısmen | `UpdateWatcher`: günde bir kez bakar, bulursa menü düğmesinde sarı nokta ve menünün başında "Yeni sürüm var — … güncelle…" (pencere açmaz). Menü → Güncellemeleri denetle: sonucu her durumda söyler. |
 
+### G7 — Hangar'ın arka planda çalışması (0.1)
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G7.1 | X ile kapatılınca Hangar kapanmaz, bildirim alanına (gizli simgeler) iner ve çalışmayı sürdürür (Ali Bedir, 10.12.2026) | Kısmen | `MainForm.OnFormClosing`: kullanıcı kapatırsa pencere gizlenir (`HideToTray`); ilk seferde bir kez "Hangar arka planda çalışıyor" balonu (`AppSettings.TrayHintShown`). Windows kapanırken ve Görev Yöneticisi'nde gerçekten kapanır. Gizliyken 2 sn'lik durum yoklaması çalışmaz; gösterilince yenilenir. |
+| G7.2 | Simgeden yeniden açılır, simgenin menüsünden tamamen kapatılır | Kısmen | `NotifyIcon`: sol tık → aç; sağ tık → Hangar'ı aç / Güncellemeleri denetle / Hangar'dan çık. Ana menüde de "Hangar'dan çık" (`ExitHangar`; yükleme sürüyorsa sorar). |
+| G7.3 | Arka plandaki Hangar da 24 saatte bir kendi yeni sürümüne bakar, bulursa bildirim verir | Kısmen | `UpdateWatcher.Found` (günlük denetim): pencere gizli / küçültülmüşse balon "Hangar X hazır — güncellemek için tıklayın"; tıklanınca pencere açılır ve güncelleme penceresi gelir. Güncelleme Hangar'ı gerçekten kapatıp yeniden açar (`AppUpdater.Offer(…, exit)`). |
+| G7.4 | Hangar ikinci kez açılınca arka plandaki Hangar öne gelir | Kısmen | İkinci kopya `RegisterWindowMessage("Hangar-pencereyi-goster")` iletisini yayınlar (`Program.BringExistingToFront`), açık Hangar kendini gösterir (`MainForm.WndProc`). Gizli WinForms penceresine dışarıdan "göster" denmez. |
+
+### G8 — Uygulama güncellemeleri (0.1)
+
+Ali Bedir, 10–11.12.2026. Hangar'a eklenen uygulamalar içindir; Hangar'ın kendi güncellemesi G6'dadır.
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G8.1 | Yüklü uygulamanın exe sürümü ortak klasördekinden düşükse bildirilir; exe'de sürüm bilgisi yoksa değişme tarihine bakılır (yerel kopya ortaktakinden eskiyse) | Kısmen | `AppUpdateCheck.Compare`: ikisinde de sürüm varsa yalnız sürüm (eşitse tarih farkı sayılmaz); yoksa tarih (2 sn tolerans; yükleme dosya tarihini korur). Liste her okunduğunda (açılış, F5) ve 24 saatte bir arka planda; ulaşılamayan sunucu 1,5 sn'de atlanır (`CheckAll`). Kart: "Masaüstü · v1.13 · güncelleme var (v1.14)". Testler: `Kural_*`, `Denetim_*`. |
+| G8.2 | Bildirim; Hangar arka plandaysa ana ekran öne gelir ve uyarı gösterilir | Kısmen | `TryShowAppNotice`: pencere gizliyse açılır, "N uygulama için güncelleme var" (liste, Güncelle / Sonra). Başka pencere açıkken ya da yükleme sürerken bekler. "Sonra": 23 saat sonra (ertesi günlük denetimde) yeniden. Açık uygulamalar güncellenmez, adları söylenir; kartın menüsünde "Güncelle (v1.13 → v1.14)". Testler: `Bildirim_SonraVeGeriCevrilen`. |
+| G8.3 | Güncellemede eski sürüm yedek olarak tutulur; sorun çıkarsa kullanıcı eski sürüme dönüp devam edebilir | Kısmen | `AppInstaller.Install(…, keepBackup: true)`: yeni kopya hazır olunca eski klasör `%LOCALAPPDATA%\Hangar\Yedekler\<kimlik>`'e taşınır (uygulama başına bir yedek). Kart menüsü "Önceki sürüme dön (v1.13)" (`RestorePrevious`): yedek ile şimdiki yer değiştirir (tekrar seçilirse yeniye dönülür); geri çevrilen sürüm `AppSettings.DeclinedUpdates`'e yazılır, onun için yeniden sorulmaz, daha yenisi gelince sorulur. Kaldırınca yedek de silinir. Testler: `Guncelleme_*`, `Ayar_GeriCevrilenlerSaklanir`. |
+
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 10.12.2026 | İlk derleme (`ilk-surum`): G1–G6 |
+| 0.1 | 11.12.2026 | İlk derleme (`ilk-surum`): G1–G8 |

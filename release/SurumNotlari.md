@@ -32,5 +32,9 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Koyu ve açık tema arasında geçiş yapılabilir.
 - Hangar ortak klasörde yeni sürümü görünce sorar ve tek tıklamayla kendini günceller.
 - Güncellemeden sonraki ilk açılışta bu sürümde gelenler gösterilir; aynı notlara **Menü → Sürüm notları** ile de ulaşılır.
-- **Menü → Güncellemeleri denetle** ile yeni Hangar sürümü olup olmadığına hemen bakılabilir.
+- **Menü → Güncellemeleri denetle** ile Hangar'ın ve yüklü uygulamaların yeni sürümüne hemen bakılabilir.
+- Hangar penceresi kapatılınca Hangar bildirim alanında çalışmaya devam eder; simgesinden yeniden açılır.
+- Arka plandaki Hangar yeni sürümünü bulunca bildirim verir.
+- Yüklü bir uygulamanın ortak klasörde yeni sürümü varsa kartında yazar ve güncellemek için sorulur.
+- Uygulama güncellenirken eski sürümü saklanır; sorun olursa kartın menüsünden önceki sürüme dönülebilir.
 - Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

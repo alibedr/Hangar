@@ -92,8 +92,17 @@ All questions and information windows use `ThemedDialog` (themed, safe default),
   buffer, cancellation per buffer), then move the old copy aside, move the new one in, delete the old one. Leftover
   temp folders from an interrupted session are removed first. The form refuses to install or uninstall while the app
   is running.
-- Updating an installed app (new version on the share) is intentionally not implemented (G5.5); reinstalling replaces
-  the local copy.
+- Updating an installed app (G8): `AppUpdateCheck` compares the local exe with the share's exe — version if both have
+  one, otherwise last-write time (install preserves it). `Install(…, keepBackup: true)` moves the old folder to
+  `%LOCALAPPDATA%\Hangar\Yedekler\<id>` instead of deleting it; `RestorePrevious` swaps backup and current.
+  Checked after every list load and every 24 h (`MainForm._daily`); the notice waits while another dialog is open.
+
+## Tray (G7)
+
+`MainForm` owns a `NotifyIcon`. User close (X) hides the window (`HideToTray`); real exit only through "Hangar'dan çık",
+Windows shutdown or a self-update (`ExitHangar` sets `_exiting`). A second Hangar start broadcasts the registered
+message `Hangar-pencereyi-goster`; the running one shows itself in `WndProc`. While hidden, the 2 s process poll is
+skipped; the daily Hangar and app update checks keep running and notify (balloon for Hangar, window + dialog for apps).
 
 ## Self-update (G6)
 
@@ -125,6 +134,7 @@ Same design as Vision's `AppUpdate.cs` (copied and adapted, never shared):
 | Main application list | `\\18.210.6.81\Hangar\apps.json` | maintained by the administrator; read only by Hangar |
 | Local copy of the list | `%LOCALAPPDATA%\Hangar\apps.json` | `AppCatalogStore.LoadWithFallback` |
 | Installed applications | `%LOCALAPPDATA%\Hangar\Uygulamalar\<kimlik>\` | `AppInstaller` |
-| Theme, window position, main list path, update folder, last seen version | `%APPDATA%\Hangar\ayarlar.xml` | `SettingsStore` (`XmlSerializer`, `.tmp` then move) |
+| Previous version of an updated app | `%LOCALAPPDATA%\Hangar\Yedekler\<kimlik>\` | `AppInstaller` (one per app) |
+| Theme, window position, main list path, update folder, last seen version, declined app updates, tray hint shown | `%APPDATA%\Hangar\ayarlar.xml` | `SettingsStore` (`XmlSerializer`, `.tmp` then move) |
 | Technical errors | `<exe>\logs\hatalar.log` (+ `.1`, 5 MB) | `ErrorText` |
 | Actions (opened, brought to front, closed, failed) | `<exe>\logs\islemler.log` (+ `.1`) | `ActivityLog` |

@@ -19,32 +19,6 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
-### Uygulama güncellemesi
-
-- [ ] **Yeni sürümü bulma:** Yüklü uygulamanın yerel exe'sinin sürümü ortak klasördekiyle karşılaştırılır; ortak
-  klasördeki daha yüksekse "Güncelleme var" bildirimi verilir. Exe'de sürüm bilgisi yoksa dosya değişme tarihine
-  bakılır: yerel kopyanın tarihi ortak klasördekinden eskiyse güncelleme bildirilir.
-- [ ] **Arka planda bulunursa:** Hangar arka planda (bildirim alanında) çalışırken yeni sürüm bulursa ana ekrana gelir
-  ve güncelleme uyarısını gösterir.
-- [ ] **Güvenli güncelleme ve geri dönme:** Güncellemede eski sürüm yedek olarak saklanır. Yeni sürümde sorun çıkarsa
-  kullanıcı eski sürümü yükleyip onunla devam edebilir. Açık uygulama önce kapatılır; kopyalama geçici klasörle yapılır.
-- Hangar'ın tek güncelleyici olması öneriliyor (Qt / Python uygulamalarının kendi güncelleyicisi yok); Vision şimdilik
-  kendi güncelleyicisini kullanır.
-  - *Kaynak:* Ali Bedir · 10.12.2026
-
-### Hangar'ın arka planda çalışması
-
-- [ ] Hangar penceresi X ile kapatılınca Hangar kapanmaz; bildirim alanına (görev çubuğunun sağı, gizli simgeler) iner
-  ve çalışmaya devam eder (açık uygulamaları izler, güncellemeleri denetler). Simgesinden yeniden açılır, simgenin
-  menüsünden tamamen kapatılır.
-  - *Kaynak:* Ali Bedir · 10.12.2026
-- [ ] **Hangar'ın kendi güncellemesi arka planda da:** Hangar arka planda (bildirim alanında) çalışırken de 24 saatte
-  bir ortak klasördeki Hangar.exe'ye bakar; daha yeni sürüm bulursa bildirim verir (bildirim alanı balonu / ana ekranın
-  öne gelmesi) ve "Hangar X hazır" güncelleme penceresini gösterir. Bugün pencere açıkken yalnız menü düğmesinde sarı
-  nokta yanıyor (G6.5); arka plana inince kullanıcı bunu görmeyeceği için bildirim şart.
-  - *Kaynak:* Ali Bedir · 10.12.2026 — Uygulama güncellemesi maddeleri Hangar'a eklenen uygulamalar içindir; bu madde
-    Hangar'ın kendisi içindir.
-
 ### Bağlantısız bilgisayarlar için taşınabilir paket
 
 - [ ] **Pakete aktarma:** Bağlı bilgisayarda Menü → "Yüklü uygulamaları pakete aktar…". Açılan ekranda yüklü

@@ -75,6 +75,26 @@ okunamıyorsa (ne sanal makinedeki ne yerel kopya) uyarı kırmızıdır.
 
 Üst çubuktaki ☀ / ☾ düğmesi koyu ve açık tema arasında geçiş yapar. Seçim saklanır.
 
+## Hangar'ı kapatmak
+
+Pencerenin **X**'i Hangar'ı kapatmaz: Hangar görev çubuğunun sağındaki bildirim alanına (gizli simgeler, ˄) iner ve
+açık uygulamaları, güncellemeleri izlemeye devam eder. Simgesine tıklayınca pencere geri gelir; Hangar'ı yeniden
+çalıştırmak da açık olanı öne getirir. Tamamen kapatmak için simgeye sağ tıklayıp **Hangar'dan çık**'ı ya da
+**Menü → Hangar'dan çık**'ı seçin.
+
+## Uygulamaların güncellenmesi
+
+Hangar yüklü uygulamaları ortak klasördekilerle karşılaştırır (her açılışta, listeyi yenileyince ve günde bir kez):
+exe'nin sürümü yüksekse — sürüm bilgisi yoksa dosyası daha yeni tarihliyse — kartta **"güncelleme var"** yazar ve
+**"N uygulama için güncelleme var"** penceresi çıkar. Hangar arka plandaysa pencere kendiliğinden öne gelir.
+
+- **Güncelle:** yeni sürüm kopyalanır; **şimdiki sürüm yedeklenir.** Açık uygulamalar güncellenmez; kapattıktan sonra
+  kartın sağ tık menüsünden **Güncelle** ile alın.
+- **Sonra:** ertesi gün yeniden sorulur.
+- **Önceki sürüme dön:** yeni sürümde sorun olursa kartın sağ tık menüsünden seçin; yedekteki sürüm geri gelir
+  (yeniden seçilirse yeni sürüme dönülür). Geri döndüğünüz sürüm için bir daha sorulmaz; daha yeni bir sürüm gelince
+  sorulur.
+
 ## Hangar'ın güncellenmesi
 
 Hangar açılınca ortak klasördeki (`\\18.210.6.81\Hangar`) Hangar'a bakar. Daha yeni bir sürüm varsa **"Hangar X
@@ -85,7 +105,7 @@ hazır"** penceresi çıkar:
 - **Şimdi değil:** bu sürümle devam edilir; bir sonraki açılışta yeniden sorulur.
 - **Neler yeni:** güncellemeden önce yeni sürümün notlarını gösterir.
 
-Hangar açık kaldıkça günde bir kez yeniden bakılır; yeni sürüm varsa menü düğmesinde sarı nokta yanar ve menünün başında
+Hangar açık kaldıkça (arka planda da) günde bir kez yeniden bakılır; arka plandaysa bildirim balonu çıkar (tıklayınca güncelleme penceresi açılır), pencere açıksa menü düğmesinde sarı nokta yanar ve menünün başında
 **"Yeni sürüm var"** satırı çıkar. **Menü → Güncellemeleri denetle** ile hemen bakılır, **Menü → Sürüm notları** bu
 sürümün notlarını gösterir.
 
