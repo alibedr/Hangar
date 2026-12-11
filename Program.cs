@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -42,21 +43,24 @@ namespace Hangar
             AppUpdater.RestartIfRequested();
         }
 
+        /// <summary>
+        /// Açık Hangar'a "pencereni göster" iletisi yollar (G7.4). Hangar bildirim alanındayken penceresi gizli olduğundan
+        /// dışarıdan "göster" denmez (WinForms kendini hâlâ gizli sanar); iletiyi alan Hangar kendisi açılır.
+        /// </summary>
         private static void BringExistingToFront()
         {
             try
             {
-                var host = new WindowsProcessHost();
-                string exe = Application.ExecutablePath;
-                foreach (ProcessInfo p in host.ListProcesses())
-                {
-                    bool same = p.ImagePath != null ? WindowsProcessHost.SamePath(p.ImagePath, exe)
-                                                    : string.Equals(p.Name, System.IO.Path.GetFileNameWithoutExtension(exe), StringComparison.OrdinalIgnoreCase);
-                    if (same && host.BringToFront(p.Id)) return;
-                }
+                AllowSetForegroundWindow(ASFW_ANY);   // açık Hangar kendini öne alabilsin
+                PostMessage((IntPtr)HWND_BROADCAST, MainForm.ShowRequestMessage, IntPtr.Zero, IntPtr.Zero);
             }
             catch (Exception ex) { ErrorText.LogTechnical("açık Hangar öne getirilemedi", ex); }
         }
+
+        private const int HWND_BROADCAST = 0xFFFF;
+        private const int ASFW_ANY = -1;
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
 
         // ---------- Beklenmeyen hatalar ----------
 

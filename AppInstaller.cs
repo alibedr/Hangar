@@ -56,13 +56,19 @@ namespace Hangar
         /// Klasörü kopyalar. Uygulama açıkken çağrılmamalıdır (çağıran denetler). Hata fırlatmaz: sonuç InstallResult'tadır.
         /// progress her dosyada ve her tamponda çağrılır (arka plan iş parçacığından).
         /// </summary>
-        public static InstallResult Install(AppEntry app, Action<InstallProgress> progress, CancellationToken cancel)
+        /// <param name="keepBackup">
+        /// Güncelleme (G8.3): var olan kopya silinmez, yedek klasörüne alınır (bir önceki yedeğin yerine); kullanıcı yeni
+        /// sürümde sorun görürse <see cref="RestorePrevious"/> ile ona döner.
+        /// </param>
+        public static InstallResult Install(AppEntry app, Action<InstallProgress> progress, CancellationToken cancel, bool keepBackup = false)
         {
+            string verb = keepBackup ? "güncellendi" : "yüklendi";
+            string fail = keepBackup ? " güncellenemedi" : " yüklenemedi";
             if (!app.IsManaged) return new InstallResult(false, app.Name + " ortak klasörden yüklenen bir uygulama değil");
             if (!Directory.Exists(app.SourceFolder))
-                return Log(app, new InstallResult(false, app.Name + " yüklenemedi: ortak klasöre ulaşılamıyor (" + app.SourceFolder + ")"));
+                return Log(app, new InstallResult(false, app.Name + fail + ": ortak klasöre ulaşılamıyor (" + app.SourceFolder + ")"));
             if (!File.Exists(app.SourceExe))
-                return Log(app, new InstallResult(false, app.Name + " yüklenemedi: klasörde " + app.ExeRelative + " yok (" + app.SourceFolder + ")"));
+                return Log(app, new InstallResult(false, app.Name + fail + ": klasörde " + app.ExeRelative + " yok (" + app.SourceFolder + ")"));
 
             string root = Path.GetDirectoryName(app.InstallFolder);
             string temp = Path.Combine(root, "." + app.Id + ".yukleniyor-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -109,17 +115,21 @@ namespace Hangar
                 }
                 Directory.Move(temp, app.InstallFolder);
                 temp = null;
-                if (old != null) TryDelete(old);
-                return Log(app, new InstallResult(true, app.Name + " yüklendi"));
+                if (old != null)
+                {
+                    if (keepBackup) KeepAsBackup(app, old);
+                    else TryDelete(old);
+                }
+                return Log(app, new InstallResult(true, app.Name + " " + verb));
             }
             catch (OperationCanceledException)
             {
-                return Log(app, new InstallResult(false, app.Name + " yüklemesi iptal edildi") { Cancelled = true });
+                return Log(app, new InstallResult(false, app.Name + (keepBackup ? " güncellemesi" : " yüklemesi") + " iptal edildi") { Cancelled = true });
             }
             catch (Exception ex)
             {
-                ErrorText.LogTechnical("yüklenemedi: " + app.Name + " (" + app.SourceFolder + " → " + app.InstallFolder + ")", ex);
-                return Log(app, new InstallResult(false, app.Name + " yüklenemedi: " + DescribeCopy(ex)));
+                ErrorText.LogTechnical(fail.Trim() + ": " + app.Name + " (" + app.SourceFolder + " → " + app.InstallFolder + ")", ex);
+                return Log(app, new InstallResult(false, app.Name + fail + ": " + DescribeCopy(ex)));
             }
             finally
             {
@@ -134,6 +144,8 @@ namespace Hangar
             try
             {
                 if (Directory.Exists(app.InstallFolder)) Directory.Delete(app.InstallFolder, true);
+                string backup = BackupFolder(app);
+                if (backup != null && Directory.Exists(backup)) Directory.Delete(backup, true);
                 // Masaüstü kısayolu yalnız Hangar'ın koyduğu kısayolsa (bu yerel exe'yi gösteriyorsa) silinir:
                 // kullanıcının aynı adlı başka bir kısayolu (ör. ortak klasördeki exe'ye) kalır.
                 string lnk = ShortcutPath(app);
@@ -144,6 +156,84 @@ namespace Hangar
             {
                 ErrorText.LogTechnical("kaldırılamadı: " + app.Name + " (" + app.InstallFolder + ")", ex);
                 return Log(app, new InstallResult(false, app.Name + " kaldırılamadı: " + DescribeCopy(ex)));
+            }
+        }
+
+        // ---------- Yedek ve önceki sürüme dönme (G8.3) ----------
+
+        /// <summary>
+        /// Güncellemeden önceki sürümün saklandığı klasör: <c>%LOCALAPPDATA%\Hangar\Yedekler\&lt;kimlik&gt;</c> (yüklü
+        /// uygulamalar klasörünün yanında). Uygulama başına bir yedek tutulur.
+        /// </summary>
+        public static string BackupFolder(AppEntry app)
+        {
+            if (app == null || string.IsNullOrEmpty(app.InstallFolder)) return null;
+            string root = Path.GetDirectoryName(Path.GetDirectoryName(app.InstallFolder.TrimEnd('\\', '/')));
+            return root == null ? null : Path.Combine(root, BackupFolderName, app.Id);
+        }
+
+        public const string BackupFolderName = "Yedekler";
+
+        /// <summary>Önceki sürüme dönülebilir mi (yedekte exe var mı)?</summary>
+        public static bool HasBackup(AppEntry app)
+        {
+            string b = BackupFolder(app);
+            return b != null && app.IsManaged && File.Exists(Path.Combine(b, app.ExeRelative ?? ""));
+        }
+
+        /// <summary>Yedekteki exe'nin sürümü (yoksa tarihi) — menüde "Önceki sürüme dön (v1.13)".</summary>
+        public static string BackupLabel(AppEntry app)
+        {
+            if (!HasBackup(app)) return null;
+            string exe = Path.Combine(BackupFolder(app), app.ExeRelative);
+            string v = AppVersions.Read(exe);
+            return v != null ? "v" + v : File.GetLastWriteTime(exe).ToString("dd.MM.yyyy") + " tarihli";
+        }
+
+        private static void KeepAsBackup(AppEntry app, string oldCopy)
+        {
+            try
+            {
+                string backup = BackupFolder(app);
+                Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                if (Directory.Exists(backup)) Directory.Delete(backup, true);
+                Directory.Move(oldCopy, backup);
+            }
+            catch (Exception ex)
+            {
+                // Güncelleme yapıldı; yalnız yedek tutulamadı (ör. farklı disk): eski kopya silinir
+                ErrorText.LogTechnical("yedek alınamadı: " + app.Name, ex);
+                TryDelete(oldCopy);
+            }
+        }
+
+        /// <summary>
+        /// Önceki sürüme döner: yedekteki kopya yerine konur, şimdiki kopya yedeğe alınır (yani yeniden "önceki sürüme
+        /// dön" denirse yeni sürüme geri gelinir). Uygulama açıkken çağrılmamalı. Bir adım başarısız olursa geri alınır.
+        /// </summary>
+        public static InstallResult RestorePrevious(AppEntry app)
+        {
+            if (!HasBackup(app)) return new InstallResult(false, app.Name + " için saklanmış önceki sürüm yok");
+            string backup = BackupFolder(app);
+            string label = BackupLabel(app);
+            string swap = Path.Combine(Path.GetDirectoryName(app.InstallFolder), "." + app.Id + ".eski-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            bool movedCurrent = false;
+            try
+            {
+                if (Directory.Exists(app.InstallFolder)) { Directory.Move(app.InstallFolder, swap); movedCurrent = true; }
+                try { Directory.Move(backup, app.InstallFolder); }
+                catch
+                {
+                    if (movedCurrent) Directory.Move(swap, app.InstallFolder);   // şimdiki kopya yerine döner
+                    throw;
+                }
+                if (movedCurrent) Directory.Move(swap, backup);
+                return Log(app, new InstallResult(true, app.Name + " önceki sürüme döndü (" + label + ")"));
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("önceki sürüme dönülemedi: " + app.Name, ex);
+                return Log(app, new InstallResult(false, app.Name + " önceki sürüme döndürülemedi: " + DescribeCopy(ex)));
             }
         }
 

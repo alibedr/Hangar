@@ -133,6 +133,13 @@ namespace Hangar
         public string UpdateFolder;
         /// <summary>"Bu sürümde neler yeni" penceresinin en son gösterildiği sürüm (G6.4).</summary>
         public string LastSeenVersion;
+        /// <summary>
+        /// "Önceki sürüme dön" ile geri çevrilen uygulama güncellemeleri ("kimlik|sürüm"); bunlar için yeniden haber
+        /// verilmez, ortak klasöre daha yeni sürüm gelince verilir (G8.3).
+        /// </summary>
+        public List<string> DeclinedUpdates = new List<string>();
+        /// <summary>"Hangar arka planda çalışıyor" balonu bir kez gösterildi (G7.1).</summary>
+        public bool TrayHintShown;
 
         public const string DefaultCatalogPath = @"\\18.210.6.81\Hangar\apps.json";
 

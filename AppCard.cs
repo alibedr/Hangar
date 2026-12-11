@@ -66,6 +66,14 @@ namespace Hangar
             set { if (_version == value) return; _version = value; Invalidate(); }
         }
 
+        /// <summary>Ortak klasörde daha yeni sürüm (G8.1); kartta "güncelleme var" yazılır. null: güncel.</summary>
+        public AppUpdateInfo Update
+        {
+            get { return _update; }
+            set { _update = value; Invalidate(); }
+        }
+        private AppUpdateInfo _update;
+
         private Rectangle DescRect { get { return new Rectangle(18, 74, Width - 36, 42); } }
 
         private string Desc { get { return string.IsNullOrEmpty(_app.Description) ? "Açıklama yok" : _app.Description; } }
@@ -190,6 +198,14 @@ namespace Hangar
             string kind = _app.KindText + (string.IsNullOrEmpty(_version) ? "" : "  ·  v" + _version);
             TextRenderer.DrawText(g, kind, Theme.Small, new Rectangle(tx, 42, tw, 18), Theme.Muted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (_update != null)
+            {
+                int kw = TextRenderer.MeasureText(g, kind, Theme.Small, new Size(tw, 18), TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
+                string up = "  ·  güncelleme var" + (_update.ByDate || _update.RemoteVersion == null ? "" : " (v" + _update.RemoteVersion + ")");
+                if (kw + 40 < tw)
+                    TextRenderer.DrawText(g, up, Theme.Small, new Rectangle(tx + kw, 42, tw - kw, 18), Theme.Accent,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            }
 
             // Açıklama: sığmıyorsa fare tekerleğiyle kaydırılır; sağda ince kaydırma göstergesi (G4.9)
             Rectangle dr = DescRect;

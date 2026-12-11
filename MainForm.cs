@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -60,6 +62,26 @@ namespace Hangar
         private UpdateWatcher _updates;
         private readonly ToolStripMenuItem _updateItem = new ToolStripMenuItem();
         private readonly ToolStripSeparator _updateSep = new ToolStripSeparator();
+
+        /// <summary>Bildirim alanı simgesi (G7): X'e basınca Hangar buraya iner, çalışmaya devam eder.</summary>
+        private readonly NotifyIcon _tray = new NotifyIcon();
+        private readonly ContextMenuStrip _trayMenu = new ContextMenuStrip();
+        /// <summary>Gerçek çıkış (simge menüsü / Menü → Hangar'dan çık / güncelleme); false iken X yalnız gizler.</summary>
+        private bool _exiting;
+        /// <summary>Balona tıklanınca ne yapılacağı (Hangar güncellemesi ya da uygulama güncellemeleri).</summary>
+        private Action _balloonAction;
+
+        /// <summary>Uygulama güncellemeleri (G8): son denetimin sonucu, "Sonra" denenler ve günlük denetim.</summary>
+        private List<AppUpdateInfo> _appUpdates = new List<AppUpdateInfo>();
+        private readonly Dictionary<string, DateTime> _snoozedUtc = new Dictionary<string, DateTime>();
+        private List<AppUpdateInfo> _pendingNotice;
+        private DateTime _lastAppCheckUtc = DateTime.MinValue;
+        private bool _checkingApps;
+        private readonly System.Windows.Forms.Timer _daily = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
+
+        /// <summary>İkinci kez açılan Hangar'ın, açık olana "pencereni göster" iletisi (G7.4).</summary>
+        public static readonly int ShowRequestMessage = RegisterWindowMessage("Hangar-pencereyi-goster");
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
 
         public MainForm(AppLauncher launcher, AppSettings settings, string settingsPath)
         {
@@ -155,7 +177,13 @@ namespace Hangar
             Controls.Add(_toast);
 
             _poll.Interval = PollIntervalMs;
-            _poll.Tick += (s, e) => { if (WindowState != FormWindowState.Minimized) RefreshState(); };
+            _poll.Tick += (s, e) =>
+            {
+                if (_pendingNotice != null) TryShowAppNotice();
+                if (Visible && WindowState != FormWindowState.Minimized) RefreshState();
+            };
+            _daily.Tick += (s, e) => { if (DateTime.UtcNow - _lastAppCheckUtc >= UpdateWatcher.Interval) LoadCatalog(true); };
+            BuildTray();
 
             Theme.Changed += OnThemeChanged;
             ApplyTheme();
@@ -175,7 +203,212 @@ namespace Hangar
             base.OnShown(e);
             LoadCatalog(true);
             _poll.Start();
+            _daily.Start();
             StartUpdates();
+        }
+
+        // ---------- Bildirim alanı (G7) ----------
+
+        private void BuildTray()
+        {
+            _tray.Icon = Icon ?? SystemIcons.Application;
+            _tray.Text = AppInfo.Name;
+            _trayMenu.Renderer = new ThemedMenuRenderer();
+            var open = new ToolStripMenuItem("Hangar'ı aç", null, (s, e) => ShowFromTray());
+            open.Font = new Font(_trayMenu.Font, FontStyle.Bold);
+            _trayMenu.Items.Add(open);
+            _trayMenu.Items.Add("Güncellemeleri denetle", null, (s, e) => { ShowFromTray(); CheckAllUpdates(); });
+            _trayMenu.Items.Add(new ToolStripSeparator());
+            _trayMenu.Items.Add("Hangar'dan çık", null, (s, e) => ExitHangar());
+            _tray.ContextMenuStrip = _trayMenu;
+            _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowFromTray(); };
+            _tray.BalloonTipClicked += (s, e) =>
+            {
+                Action a = _balloonAction;
+                _balloonAction = null;
+                ShowFromTray();
+                if (a != null) a();
+            };
+            _tray.BalloonTipClosed += (s, e) => _balloonAction = null;
+            _tray.Visible = true;
+        }
+
+        /// <summary>X: Hangar kapanmaz, bildirim alanına iner; açık uygulamaları ve güncellemeleri izlemeyi sürdürür.</summary>
+        private void HideToTray()
+        {
+            SaveBounds();
+            Hide();
+            if (!_settings.TrayHintShown)
+            {
+                _settings.TrayHintShown = true;
+                SaveSettings();
+                ShowBalloon("Hangar arka planda çalışıyor",
+                    "Açmak için simgeye tıklayın; tamamen kapatmak için simgeye sağ tıklayıp \"Hangar'dan çık\"ı seçin.", false, null);
+            }
+        }
+
+        /// <summary>Pencereyi bildirim alanından (ya da küçültülmüşse) geri getirip öne alır.</summary>
+        private void ShowFromTray()
+        {
+            if (IsDisposed) return;
+            if (!Visible) Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = _settings.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+            base.Activate();
+            BringToFront();
+            RefreshState();
+        }
+
+        private void ShowBalloon(string title, string text, bool warning, Action onClick)
+        {
+            _balloonAction = onClick;
+            _tray.BalloonTipTitle = title;
+            _tray.BalloonTipText = text;
+            _tray.BalloonTipIcon = warning ? ToolTipIcon.Warning : ToolTipIcon.Info;
+            _tray.ShowBalloonTip(10000);
+        }
+
+        /// <summary>Hangar'ı tamamen kapatır (yükleme sürüyorsa sorar; vazgeçilirse açık kalır).</summary>
+        private void ExitHangar()
+        {
+            if (!Visible && _installs.Count > 0) ShowFromTray();
+            _exiting = true;
+            Close();
+            if (!IsDisposed && Visible) _exiting = false;   // kullanıcı vazgeçti
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == ShowRequestMessage && ShowRequestMessage != 0)
+            {
+                ShowFromTray();
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        /// <summary>Menü → Güncellemeleri denetle: önce Hangar, sonra yüklü uygulamalar (sonuç her durumda söylenir).</summary>
+        private async void CheckAllUpdates()
+        {
+            if (_updates != null) await _updates.CheckAsync(false, true);
+            if (IsDisposed || AppUpdater.RestartAfterExit) return;
+            CheckAppUpdates(true);
+        }
+
+        // ---------- Uygulama güncellemeleri (G8) ----------
+
+        /// <summary>
+        /// Yüklü uygulamaların ortak klasörde daha yeni sürümü var mı (arka planda); kartlara "güncelleme var" yazılır.
+        /// Yeni bulunan için bildirim: Hangar arka plandaysa pencere öne gelir ve uyarı gösterilir. manual: menüden
+        /// istendi — "Sonra" denenler de gösterilir, hiç yoksa söylenir.
+        /// </summary>
+        private async void CheckAppUpdates(bool manual)
+        {
+            if (_checkingApps) return;
+            _checkingApps = true;
+            try
+            {
+                List<AppEntry> apps = _apps.ToList();
+                List<AppUpdateInfo> found = await Task.Run(() => AppUpdateCheck.CheckAll(apps));
+                _lastAppCheckUtc = DateTime.UtcNow;
+                if (IsDisposed) return;
+                _appUpdates = found;
+                ApplyUpdatesToCards();
+                List<AppUpdateInfo> notify = manual ? found
+                    : AppUpdateCheck.ToNotify(found, _settings.DeclinedUpdates, _snoozedUtc, DateTime.UtcNow);
+                if (notify.Count > 0) { _pendingNotice = notify; TryShowAppNotice(); }
+                else if (manual) _toast.ShowMessage("Yüklü uygulamalar güncel", false);
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("uygulama güncellemeleri denetlenemedi", ex); }
+            finally { _checkingApps = false; }
+        }
+
+        private void ApplyUpdatesToCards()
+        {
+            foreach (AppCard card in _cardById.Values)
+                card.Update = _appUpdates.FirstOrDefault(u => u.App.Id == card.App.Id);
+        }
+
+        private AppUpdateInfo UpdateFor(AppEntry app)
+        {
+            return _appUpdates.FirstOrDefault(u => u.App.Id == app.Id);
+        }
+
+        /// <summary>
+        /// Güncelleme uyarısını gösterir; başka bir pencere (ör. Hangar güncellemesi) açıksa ya da yükleme sürüyorsa
+        /// sonraya bırakır (2 sn'lik yoklamada yeniden denenir).
+        /// </summary>
+        private void TryShowAppNotice()
+        {
+            List<AppUpdateInfo> notice = _pendingNotice;
+            if (notice == null || IsDisposed) return;
+            if (_installs.Count > 0 || Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible)) return;
+            _pendingNotice = null;
+            // Güncel listede hâlâ duranlar
+            notice = notice.Where(n => _appUpdates.Any(u => u.Key == n.Key)).ToList();
+            if (notice.Count == 0) return;
+            if (!Visible || WindowState == FormWindowState.Minimized) ShowFromTray();
+
+            foreach (AppUpdateInfo u in notice) _snoozedUtc[u.Key] = DateTime.UtcNow;   // "Sonra": 24 saat sonra yeniden
+            var open = notice.Where(u => _launcher.FindInstances(CurrentEntry(u)).Count > 0).ToList();
+            string heading = notice.Count == 1 ? notice[0].App.Name + " için güncelleme var"
+                                               : notice.Count + " uygulama için güncelleme var";
+            var sb = new StringBuilder();
+            foreach (AppUpdateInfo u in notice) sb.AppendLine("•  " + u.App.Name + "   " + u.Text);
+            sb.AppendLine();
+            sb.Append("Güncellemeden önce şimdiki sürüm yedeklenir; yeni sürümde sorun olursa kartın menüsünden " +
+                      "\"Önceki sürüme dön\" ile geri dönebilirsiniz.");
+            if (open.Count > 0)
+                sb.Append(Environment.NewLine + Environment.NewLine + "Açık olduğu için şimdi güncellenemeyecek: " +
+                          string.Join(", ", open.Select(u => u.App.Name)) + ". Kapattıktan sonra kartın menüsünden güncelleyin.");
+            if (!ThemedDialog.Confirm(this, heading, sb.ToString(), "Güncelle", "Sonra", false)) return;
+            UpdateApps(notice.Where(u => !open.Contains(u)).ToList());
+        }
+
+        /// <summary>Uygulamaların güncel listedeki kaydı (liste yenilendiyse eski nesne değil).</summary>
+        private AppEntry CurrentEntry(AppUpdateInfo u)
+        {
+            return _apps.FirstOrDefault(a => a.Id == u.App.Id) ?? u.App;
+        }
+
+        private async void UpdateApps(List<AppUpdateInfo> list)
+        {
+            foreach (AppUpdateInfo u in list)
+            {
+                AppCard card;
+                if (IsDisposed) return;
+                if (_cardById.TryGetValue(u.App.Id, out card)) await InstallAsync(card, true);
+            }
+        }
+
+        /// <summary>Önceki sürüme dön (G8.3): yedekteki sürüm yerine konur; ortaktaki bu sürüm için yeniden haber verilmez.</summary>
+        private async void RestorePrevious(AppCard card)
+        {
+            AppEntry app = card.App;
+            if (_launcher.FindInstances(app).Count > 0)
+            {
+                _toast.ShowMessage(app.Name + " açık; önceki sürüme dönmeden önce kapatın", true);
+                return;
+            }
+            string label = AppInstaller.BackupLabel(app);
+            if (label == null) return;
+            if (!ThemedDialog.Confirm(this, app.Name + " önceki sürüme (" + label + ") dönsün mü?",
+                "Şimdiki sürüm yedeğe alınır; istediğinizde aynı menüden yeniden ona geçebilirsiniz. Ortak klasördeki bu " +
+                "sürüm için bir daha uyarı gösterilmez (kartta \"güncelleme var\" yazmaya devam eder); daha yeni bir sürüm " +
+                "gelince yeniden haber verilir.", "Önceki sürüme dön", "Vazgeç", false)) return;
+            InstallResult r = AppInstaller.RestorePrevious(app);
+            _toast.ShowMessage(r.Message, !r.Ok);
+            if (!r.Ok) return;
+            AppUpdateInfo now = await Task.Run(() => AppUpdateCheck.Check(app));
+            if (IsDisposed) return;
+            _appUpdates.RemoveAll(x => x.App.Id == app.Id);
+            if (now != null)
+            {
+                _appUpdates.Add(now);
+                if (!_settings.DeclinedUpdates.Contains(now.Key)) { _settings.DeclinedUpdates.Add(now.Key); SaveSettings(); }
+            }
+            ApplyUpdatesToCards();
+            RefreshState();
+            LoadMetaAsync(new[] { app }, false);
         }
 
         // ---------- Hangar'ın kendini güncellemesi (G6) ----------
@@ -186,8 +419,16 @@ namespace Hangar
         /// </summary>
         private void StartUpdates()
         {
-            _updates = new UpdateWatcher(this, () => AppUpdater.FolderFor(_settings));
+            _updates = new UpdateWatcher(this, () => AppUpdater.FolderFor(_settings), ExitHangar);
             _updates.Changed += RefreshUpdateNotice;
+            // Arka plandaki Hangar yeni sürümünü günlük denetimde bulursa bildirim verir (G7.3)
+            _updates.Found += c =>
+            {
+                if (Visible && WindowState != FormWindowState.Minimized) return;   // açık pencerede menüdeki nokta yeter
+                ShowBalloon("Hangar " + AppUpdater.Short(c.Version) + " hazır",
+                    "Güncellemek için tıklayın. Kullandığınız sürüm: " + AppUpdater.Short(AppUpdater.CurrentVersion) + ".", false,
+                    () => _updates.OfferAvailable());
+            };
 
             bool usedBefore = File.Exists(_settingsPath);
             bool show = ReleaseNotes.ShouldShow(_settings.LastSeenVersion, AppInfo.Version, usedBefore);
@@ -232,6 +473,13 @@ namespace Hangar
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            // X: bildirim alanına iner (G7.1). Windows kapanırken, Görev Yöneticisi'nde ya da "Hangar'dan çık"ta gerçekten kapanır.
+            if (!_exiting && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                HideToTray();
+                return;
+            }
             if (_installs.Count > 0)
             {
                 if (!ThemedDialog.Confirm(this, "Yükleme sürüyor", "Yükleme iptal edilip Hangar kapatılsın mı?", "İptal et ve kapat", "Vazgeç", true))
@@ -239,7 +487,9 @@ namespace Hangar
                 foreach (CancellationTokenSource c in _installs.Values) c.Cancel();
             }
             _poll.Stop();
-            SaveBounds();
+            _daily.Stop();
+            if (Visible) SaveBounds();
+            _tray.Visible = false;
             base.OnFormClosing(e);
         }
 
@@ -250,6 +500,9 @@ namespace Hangar
                 Theme.Changed -= OnThemeChanged;
                 Application.RemoveMessageFilter(this);
                 _poll.Dispose();
+                _daily.Dispose();
+                _tray.Dispose();
+                _trayMenu.Dispose();
                 if (_updates != null) _updates.Dispose();
                 _menu.Dispose();
                 _cardMenu.Dispose();
@@ -302,7 +555,7 @@ namespace Hangar
         /// Ana listeyi (sanal makinedeki apps.json) arka planda okur; ulaşılamazsa yerel kopyayı kullanır (G5.2) ve kartları
         /// kurar. Ağ klasörü cevap vermediğinde Windows uzun süre bekleyebilir; arayüz bu sırada donmaz.
         /// </summary>
-        private async void LoadCatalog(bool firstLoad)
+        private async void LoadCatalog(bool quiet)
         {
             if (_loading) return;
             _loading = true;
@@ -319,7 +572,8 @@ namespace Hangar
                 BuildCards();
                 UpdateBanner();
                 RefreshState();
-                if (!firstLoad)
+                CheckAppUpdates(false);
+                if (!quiet)
                 {
                     if (r.Error != null) _toast.ShowMessage("Uygulama listesi okunamadı", true);
                     else if (r.FromCache) _toast.ShowMessage("Ortak klasöre ulaşılamadı; yerel kopya kullanılıyor", true);
@@ -364,6 +618,7 @@ namespace Hangar
             }
             _cards.Controls.Add(_empty);
             _cards.ResumeLayout(true);
+            ApplyUpdatesToCards();
             LoadMetaAsync(_apps, true);
         }
 
@@ -535,11 +790,17 @@ namespace Hangar
         /// <summary>Uygulama klasörünü arka planda yerele kopyalar (G5.1); kartta ilerleme gösterilir, düğme İptal olur.</summary>
         private async void Install(AppCard card)
         {
+            await InstallAsync(card, false);
+        }
+
+        /// <param name="update">Güncelleme (G8.2): şimdiki sürüm yedeklenir (önceki sürüme dönülebilir).</param>
+        private async Task InstallAsync(AppCard card, bool update)
+        {
             AppEntry app = card.App;
             if (_installs.ContainsKey(app.Id)) return;
             if (_launcher.FindInstances(app).Count > 0)
             {
-                _toast.ShowMessage(app.Name + " açıkken yeniden yüklenemez; önce kapatın", true);
+                _toast.ShowMessage(app.Name + (update ? " açıkken güncellenemez; önce kapatın" : " açıkken yeniden yüklenemez; önce kapatın"), true);
                 return;
             }
             var cts = new CancellationTokenSource();
@@ -551,7 +812,7 @@ namespace Hangar
             InstallResult r;
             try
             {
-                r = await Task.Run(() => AppInstaller.Install(app, report, cts.Token));
+                r = await Task.Run(() => AppInstaller.Install(app, report, cts.Token, update));
             }
             finally
             {
@@ -562,7 +823,13 @@ namespace Hangar
             if (IsDisposed) return;
             _toast.ShowMessage(r.Message, !r.Ok && !r.Cancelled);
             RefreshState();
-            if (r.Ok) LoadMetaAsync(new[] { app }, false);   // yerel exe'nin sürümü ve simgesi
+            if (r.Ok)
+            {
+                LoadMetaAsync(new[] { app }, false);   // yerel exe'nin sürümü ve simgesi
+                _appUpdates.RemoveAll(x => x.App.Id == app.Id);
+                if (_settings.DeclinedUpdates.RemoveAll(k => k.StartsWith(app.Id + "|", StringComparison.Ordinal)) > 0) SaveSettings();
+                ApplyUpdatesToCards();
+            }
         }
 
         private void Uninstall(AppEntry app)
@@ -608,9 +875,11 @@ namespace Hangar
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Kayıt klasörünü aç (logs)", null, (s, e) => OpenFolder(ErrorText.LogFolder, null));
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add("Güncellemeleri denetle", null, async (s, e) => { if (_updates != null) await _updates.CheckAsync(false, true); });
+            _menu.Items.Add("Güncellemeleri denetle", null, (s, e) => CheckAllUpdates());
             _menu.Items.Add("Sürüm notları", null, (s, e) => ShowWhatsNew(null, WhatsNewDialog.Mode.Menu));
             _menu.Items.Add("Hakkında", null, (s, e) => ShowAbout());
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add("Hangar'dan çık", null, (s, e) => ExitHangar());
 
             _cardMenu.Renderer = new ThemedMenuRenderer();
             var open = new ToolStripMenuItem("Aç / öne getir", null, (s, e) => { if (_menuCard != null) Activate(_menuCard.App); });
@@ -624,9 +893,11 @@ namespace Hangar
             });
             var location = new ToolStripMenuItem("Dosya konumunu aç", null, (s, e) => { if (_menuCard != null) OpenFolder(Path.GetDirectoryName(_menuCard.App.Path), _menuCard.App.Path); });
             var copyUrl = new ToolStripMenuItem("Adresi kopyala", null, (s, e) => { if (_menuCard != null) { Clipboard.SetText(_menuCard.App.Url); _toast.ShowMessage("Adres kopyalandı", false); } });
+            var updateApp = new ToolStripMenuItem("Güncelle", null, async (s, e) => { if (_menuCard != null) await InstallAsync(_menuCard, true); });
+            var restore = new ToolStripMenuItem("Önceki sürüme dön", null, (s, e) => { if (_menuCard != null) RestorePrevious(_menuCard); });
             var uninstallSep = new ToolStripSeparator();
             var uninstall = new ToolStripMenuItem("Bu bilgisayardan kaldır", null, (s, e) => { if (_menuCard != null) Uninstall(_menuCard.App); });
-            _cardMenu.Items.AddRange(new ToolStripItem[] { open, install, newWin, shortcut, location, copyUrl, uninstallSep, uninstall });
+            _cardMenu.Items.AddRange(new ToolStripItem[] { open, install, updateApp, restore, newWin, shortcut, location, copyUrl, uninstallSep, uninstall });
             _cardMenu.Opening += (s, e) =>
             {
                 _menuCard = _cardMenu.SourceControl as AppCard;
@@ -646,6 +917,14 @@ namespace Hangar
                 location.Visible = desktop && installed;
                 copyUrl.Visible = !desktop;
                 uninstallSep.Visible = uninstall.Visible = desktop && a.IsManaged && installed;
+                AppUpdateInfo up = UpdateFor(a);
+                updateApp.Visible = up != null && installed;
+                updateApp.Enabled = !busy;
+                if (up != null) updateApp.Text = "Güncelle (" + up.Text + ")";
+                string prev = desktop && a.IsManaged && installed ? AppInstaller.BackupLabel(a) : null;
+                restore.Visible = prev != null;
+                restore.Enabled = !busy;
+                if (prev != null) restore.Text = "Önceki sürüme dön (" + prev + ")";
                 uninstall.Enabled = !busy;
             };
         }
@@ -681,6 +960,7 @@ namespace Hangar
                 "Şirket içi uygulamaları tek yerden açar." + Environment.NewLine + Environment.NewLine +
                 "Ana uygulama listesi: " + _settings.CatalogPath + Environment.NewLine +
                 "Yüklenen uygulamalar: " + LocalPaths.InstallRoot + Environment.NewLine +
+                "Hangar güncellemeleri: " + (AppUpdater.FolderFor(_settings).Length > 0 ? AppUpdater.FolderFor(_settings) : "kapalı") + Environment.NewLine +
                 "Ayarlar: " + _settingsPath + Environment.NewLine +
                 "Kayıtlar: " + ErrorText.LogFolder + Environment.NewLine + Environment.NewLine + AppInfo.Copyright);
         }

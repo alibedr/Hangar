@@ -368,7 +368,7 @@ namespace Hangar
         /// <summary>
         /// Güncelle / Şimdi değil penceresini gösterir. Güncellendiyse Hangar kapanır ve yeni sürümle açılır (true).
         /// </summary>
-        internal static bool Offer(Form owner, UpdateCandidate found)
+        internal static bool Offer(Form owner, UpdateCandidate found, Action exit = null)
         {
             if (found == null || owner == null || owner.IsDisposed) return false;
             using (var d = new UpdateDialog(found, CurrentVersion, AppDomain.CurrentDomain.BaseDirectory))
@@ -377,7 +377,8 @@ namespace Hangar
                 if (!d.Succeeded) return false;
             }
             RestartAfterExit = true;
-            owner.Close();   // ayarlar kaydedilir; Program.Main yeni sürümü başlatır
+            // Hangar gerçekten kapanır (bildirim alanına inmez); ayarlar kaydedilir, Program.Main yeni sürümü başlatır
+            if (exit != null) exit(); else owner.Close();
             if (!owner.IsDisposed && owner.Visible)
                 ThemedDialog.Info(owner, AppInfo.Name, "Hangar güncellendi.",
                     "Hangar'ı kapattığınızda yeni sürümle yeniden açılacak.");
@@ -406,6 +407,7 @@ namespace Hangar
 
         private readonly Form _owner;
         private readonly Func<string> _folder;
+        private readonly Action _exit;
         private readonly Timer _timer = new Timer { Interval = 10 * 60 * 1000 };   // 10 dk'da bir "24 saat doldu mu?"
         private DateTime _lastCheckUtc = DateTime.MinValue;
         private bool _checking;
@@ -416,10 +418,14 @@ namespace Hangar
         /// <summary>Available değişti (menü düğmesi ve menü yenilenir).</summary>
         public event Action Changed;
 
-        public UpdateWatcher(Form owner, Func<string> folder)
+        /// <summary>Kendiliğinden yapılan (açılış dışındaki günlük) bir denetimde yeni sürüm bulundu (G7.3: arka plandaki Hangar bildirim verir).</summary>
+        public event Action<UpdateCandidate> Found;
+
+        public UpdateWatcher(Form owner, Func<string> folder, Action exit = null)
         {
             _owner = owner;
             _folder = folder;
+            _exit = exit;
             _timer.Tick += async (s, e) =>
             {
                 if (DateTime.UtcNow - _lastCheckUtc >= Interval) await CheckAsync(false, false);
@@ -452,7 +458,12 @@ namespace Hangar
                     Action h = Changed;
                     if (h != null) h();
                 }
-                if (r.Found != null && (ask || manual)) { AppUpdater.Offer(_owner, r.Found); return; }
+                if (r.Found != null && (ask || manual)) { AppUpdater.Offer(_owner, r.Found, _exit); return; }
+                if (r.Found != null)
+                {
+                    Action<UpdateCandidate> f = Found;
+                    if (f != null) f(r.Found);
+                }
                 if (!manual) return;
                 string current = AppUpdater.Short(AppUpdater.CurrentVersion);
                 if (r.Problem != null)
@@ -473,7 +484,7 @@ namespace Hangar
         /// <summary>Menüdeki "Yeni sürüm var — Güncelle…": bulunan sürüm için pencere açılır.</summary>
         public void OfferAvailable()
         {
-            if (Available != null) AppUpdater.Offer(_owner, Available);
+            if (Available != null) AppUpdater.Offer(_owner, Available, _exit);
         }
 
         private static bool SameCandidate(UpdateCandidate a, UpdateCandidate b)
