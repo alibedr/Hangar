@@ -15,7 +15,7 @@ namespace Hangar
     public sealed class AppCard : Control
     {
         public const int CardWidth = 300;
-        public const int CardHeight = 200;
+        public const int CardHeight = 222;
 
         private readonly AppEntry _app;
         private Image _icon;
@@ -24,6 +24,10 @@ namespace Hangar
         private int _descOffset;
         private int _descFull;
         private readonly FlatButton _action;
+        /// <summary>Ortak klasörde yeni sürüm varken "Aç"ın yanında, bildirim noktalı (G8.2).</summary>
+        private readonly FlatButton _updateButton;
+        private bool _hasNotes;
+        private bool _notesHover;
         private AppState _state;
         private bool _hover;
         private bool _installing;
@@ -31,6 +35,10 @@ namespace Hangar
 
         /// <summary>Ana düğmeye (ya da karta çift) tıklandı.</summary>
         public event EventHandler ActivateRequested;
+        /// <summary>"Güncelle" düğmesine tıklandı.</summary>
+        public event EventHandler UpdateRequested;
+        /// <summary>"Sürüm notları"na tıklandı (yüklü sürümün notları).</summary>
+        public event EventHandler NotesRequested;
 
         public AppCard(AppEntry app, Image icon)
         {
@@ -46,6 +54,11 @@ namespace Hangar
             _action = new FlatButton("Aç", ButtonKind.Primary, IconKind.None) { Height = 36 };
             _action.Click += (s, e) => RaiseActivate();
             Controls.Add(_action);
+            _updateButton = new FlatButton("Güncelle", ButtonKind.Secondary, IconKind.None) { Height = 36, Visible = false, Badge = true };
+            _updateButton.SizeToContent();
+            _updateButton.Width += 8;   // bildirim noktasına yer
+            _updateButton.Click += (s, e) => { var h = UpdateRequested; if (h != null) h(this, EventArgs.Empty); };
+            Controls.Add(_updateButton);
             _state = new AppState { App = app };
             UpdateButton();
         }
@@ -70,9 +83,28 @@ namespace Hangar
         public AppUpdateInfo PendingUpdate
         {
             get { return _update; }
-            set { _update = value; Invalidate(); }
+            set { _update = value; UpdateButton(); Invalidate(); }
         }
         private AppUpdateInfo _update;
+
+        /// <summary>Yüklü sürümün notları var (kartta "Sürüm notları" bağlantısı, G8.4).</summary>
+        public bool HasNotes
+        {
+            get { return _hasNotes; }
+            set { if (_hasNotes == value) return; _hasNotes = value; Invalidate(); }
+        }
+
+        /// <summary>"Sürüm notları" bağlantısının yeri (açıklamanın altı).</summary>
+        private Rectangle NotesRect
+        {
+            get
+            {
+                Size sz = TextRenderer.MeasureText(NotesText, Theme.Small, Size.Empty, TextFormatFlags.NoPadding);
+                return new Rectangle(18, 122, sz.Width + 20, 18);
+            }
+        }
+
+        private const string NotesText = "Sürüm notları";
 
         private Rectangle DescRect { get { return new Rectangle(18, 74, Width - 36, 42); } }
 
@@ -141,6 +173,11 @@ namespace Hangar
             }
             _action.AccessibleName = _action.Text + ": " + _app.Name;
             _action.SizeToContent();
+            if (_updateButton != null)
+            {
+                _updateButton.Visible = _update != null && !_installing && Installed && _app.Kind == AppKind.Desktop;
+                _updateButton.AccessibleName = "Güncelle: " + _app.Name + (_update != null ? " (" + _update.Text + ")" : "");
+            }
             PerformLayout();
         }
 
@@ -154,10 +191,35 @@ namespace Hangar
         {
             base.OnLayout(e);
             if (_action != null) _action.Location = new Point(Width - 18 - _action.Width, Height - 18 - _action.Height);
+            if (_action != null && _updateButton != null) _updateButton.Location = new Point(_action.Left - 8 - _updateButton.Width, _action.Top);
         }
 
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; SetNotesHover(false); Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            SetNotesHover(_hasNotes && NotesRect.Contains(e.Location));
+        }
+
+        private void SetNotesHover(bool on)
+        {
+            if (_notesHover == on) return;
+            _notesHover = on;
+            Cursor = on ? Cursors.Hand : Cursors.Default;
+            Invalidate(NotesRect);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (e.Button == MouseButtons.Left && _hasNotes && NotesRect.Contains(e.Location))
+            {
+                var h = NotesRequested;
+                if (h != null) h(this, EventArgs.Empty);
+            }
+        }
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
@@ -230,6 +292,22 @@ namespace Hangar
                 Theme.FillRounded(g, Theme.LineStrong, new RectangleF(track.X, y, track.Width, h), 1.5f);
             }
 
+            if (_hasNotes)
+            {
+                Rectangle nr = NotesRect;
+                using (var pen = new Pen(Theme.Accent, 1.3f))
+                {
+                    // küçük belge simgesi
+                    g.DrawRectangle(pen, nr.X + 1, nr.Y + 3, 9, 12);
+                    g.DrawLine(pen, nr.X + 3, nr.Y + 7, nr.X + 8, nr.Y + 7);
+                    g.DrawLine(pen, nr.X + 3, nr.Y + 10, nr.X + 8, nr.Y + 10);
+                }
+                Font f = _notesHover ? new Font(Theme.Small, FontStyle.Underline) : Theme.Small;
+                TextRenderer.DrawText(g, NotesText, f, new Rectangle(nr.X + 18, nr.Y, nr.Width, nr.Height), Theme.Accent,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                if (_notesHover) f.Dispose();
+            }
+
             int divY = Height - 72;
             using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, 18, divY, Width - 18, divY);
             if (_installing)
@@ -249,11 +327,21 @@ namespace Hangar
             {
                 int n = _state.Instances.Count;
                 chip = _state.InBackground ? "Açık · arka planda" : (n > 1 ? "Açık · " + n + " pencere" : "Açık");
+                if (_updateButton.Visible) chip = "Açık";   // Güncelle düğmesine yer
                 chipFg = Theme.On; chipBg = Theme.OnBg;
             }
             else { chip = "Kapalı"; chipFg = Theme.Off; chipBg = Theme.OffBg; }
             Size cs = TextRenderer.MeasureText(chip, Theme.SmallBold);
             var chipRect = new RectangleF(18, Height - 18 - 36 + 5, cs.Width + 30, 26);
+            int limit = (_updateButton.Visible ? _updateButton.Left : _action.Left) - 8;
+            if (chipRect.Right > limit)
+            {
+                // Sığmıyorsa yalnız renkli nokta (durum, kartın kenar rengi ve düğmeden de anlaşılır)
+                var dot = new RectangleF(18, chipRect.Y, 26, 26);
+                Theme.FillRounded(g, chipBg, dot, 13);
+                using (var b = new SolidBrush(chipFg)) g.FillEllipse(b, dot.X + 9.5f, dot.Y + 9.5f, 7, 7);
+                return;
+            }
             Theme.FillRounded(g, chipBg, chipRect, 13);
             using (var b = new SolidBrush(chipFg)) g.FillEllipse(b, chipRect.X + 10, chipRect.Y + 9.5f, 7, 7);
             TextRenderer.DrawText(g, chip, Theme.SmallBold, new Rectangle((int)chipRect.X + 21, (int)chipRect.Y, cs.Width + 6, 26), chipFg,

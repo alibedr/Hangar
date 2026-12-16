@@ -29,6 +29,9 @@ namespace Hangar
             public readonly List<string> Items = new List<string>();
         }
 
+        public string AppName;     // "Hangar", "Logger"
+        /// <summary>Dosyanın tamamı (biçime uymayan notlar düz metin gösterilir).</summary>
+        public string Raw;
         public string Version;     // "1.0"
         public string Date;        // "10.12.2026" (yoksa null)
 
@@ -38,7 +41,8 @@ namespace Hangar
         /// <summary>Bölümde tanınmayan başlık ya da başlıksız madde (biçim hatası; testler yakalar).</summary>
         public readonly List<string> Problems = new List<string>();
 
-        private static readonly Regex Title = new Regex(@"^#\s+Hangar\s+([0-9][0-9.]*)", RegexOptions.Compiled);
+        /// <summary>"# Hangar 1.1 — Sürüm notları", "# Logger 2.4 — Sürüm notları" (uygulama adı ve sürüm).</summary>
+        private static readonly Regex Title = new Regex(@"^#\s+(.+?)\s+v?([0-9]+(?:\.[0-9]+)*)\.?(?:\s|$)", RegexOptions.Compiled);
         private static readonly Regex DateLine = new Regex(@"\*\*Yayın tarihi:\*\*\s*([0-9][0-9.]*)", RegexOptions.Compiled);
 
         /// <summary>Gömülü sürüm notlarını okur (yoksa null).</summary>
@@ -53,7 +57,7 @@ namespace Hangar
 
         public static ReleaseNotes Parse(string md)
         {
-            var r = new ReleaseNotes();
+            var r = new ReleaseNotes { Raw = md ?? "" };
             var byTitle = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
             string section = null;
             Category current = null;
@@ -61,7 +65,12 @@ namespace Hangar
             {
                 string line = raw.TrimEnd();
                 Match m;
-                if (r.Version == null && (m = Title.Match(line)).Success) { r.Version = m.Groups[1].Value.TrimEnd('.'); continue; }
+                if (r.Version == null && (m = Title.Match(line)).Success)
+                {
+                    r.AppName = m.Groups[1].Value.Trim();
+                    r.Version = m.Groups[2].Value;
+                    continue;
+                }
                 if (r.Date == null && (m = DateLine.Match(line)).Success) { r.Date = m.Groups[1].Value.TrimEnd('.'); continue; }
                 if (line.StartsWith("## ")) { section = line.Substring(3).Trim(); current = null; continue; }
                 if (section != SectionTitle || line.Trim().Length == 0) continue;
@@ -125,6 +134,65 @@ namespace Hangar
     }
 
     /// <summary>
+    /// Uygulamaların sürüm notları (G8.4): exe'nin yanındaki <c>SurumNotlari.md</c> (ya da apps.json'daki "notlar").
+    /// Yerel kopyadaki yüklü sürümün, ortak klasördeki yeni sürümün notlarıdır (klasörle birlikte kopyalanır).
+    /// </summary>
+    public static class AppNotes
+    {
+        /// <summary>Yüklü sürümün notları dosyası (yoksa null).</summary>
+        public static string LocalPath(AppEntry app)
+        {
+            return Existing(app == null ? null : app.InstallFolder, app);
+        }
+
+        /// <summary>Ortak klasördeki (yeni) sürümün notları dosyası (yoksa ya da ulaşılamıyorsa null). Ağa çıkar.</summary>
+        public static string RemotePath(AppEntry app)
+        {
+            return Existing(app == null ? null : app.SourceFolder, app);
+        }
+
+        private static string Existing(string folder, AppEntry app)
+        {
+            if (string.IsNullOrEmpty(folder) || app == null || !app.IsManaged || string.IsNullOrEmpty(app.NotesRelative)) return null;
+            try
+            {
+                string p = Path.Combine(folder, app.NotesRelative);
+                return File.Exists(p) ? p : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// Notları okur; başlıktaki sürüm exe'nin sürümüyle tutmuyorsa (eski notlar yeni sürümle gitmiş olabilir)
+        /// hatalar.log'a not düşer, notlar yine gösterilir. Okunamazsa null.
+        /// </summary>
+        public static ReleaseNotes Load(AppEntry app, string path, string exeVersion)
+        {
+            if (path == null) return null;
+            try
+            {
+                ReleaseNotes n = ReleaseNotes.Parse(File.ReadAllText(path, Encoding.UTF8));
+                if (!VersionMatches(n.Version, exeVersion))
+                    ErrorText.LogDetail("sürüm notları: " + app.Name + " notlarındaki sürüm (" + (n.Version ?? "yok") +
+                                        ") exe'ninkiyle (" + exeVersion + ") tutmuyor: " + path, null);
+                return n;
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("sürüm notları okunamadı: " + path, ex);
+                return null;
+            }
+        }
+
+        /// <summary>Notlardaki sürüm exe'ninkiyle aynı mı (1.14 = 1.14.0.0). Biri yoksa denetlenmez (true).</summary>
+        public static bool VersionMatches(string notesVersion, string exeVersion)
+        {
+            Version a = AppUpdater.ParseVersion(notesVersion), b = AppUpdater.ParseVersion(exeVersion);
+            return a == null || b == null || a == b;
+        }
+    }
+
+    /// <summary>
     /// "Bu sürümde neler yeni" penceresi (G6.4): güncellemeden sonraki ilk açılışta bir kez, ya da Menü → Sürüm notları;
     /// güncelleme penceresindeki "Neler yeni" ile de yeni sürümün notları. Üstte sürüm ve tarih, ortada başlık başlık
     /// maddeler, sağ altta Kapat. Temaya uyar.
@@ -134,10 +202,24 @@ namespace Hangar
         /// <summary>AfterUpdate: güncellemeden sonra. Menu: menüden. Preview: güncellemeden önce yeni sürümün notları.</summary>
         public enum Mode { AfterUpdate, Menu, Preview }
 
+        /// <summary>Hangar'ın kendi notları.</summary>
         public WhatsNewDialog(ReleaseNotes notes, Version previous, Mode mode)
+            : this(AppInfo.Name, notes, notes != null && notes.Version != null ? notes.Version : AppInfo.Version,
+                   previous != null ? AppUpdater.Short(AppUpdater.Normalize(previous)) : null, mode,
+                   mode == Mode.AfterUpdate ? "Yüklü uygulamalarınız ve ayarlarınız olduğu gibi duruyor" : null,
+                   "Bu notlara sonra Menü → Sürüm notları ile de ulaşabilirsiniz.")
         {
-            string ver = notes != null && notes.Version != null ? notes.Version : AppInfo.Version;
-            Text = (mode == Mode.AfterUpdate ? "Bu sürümde neler yeni" : "Sürüm notları") + "  —  " + AppInfo.Name;
+        }
+
+        /// <summary>
+        /// Herhangi bir uygulamanın notları (G8.4). version: gösterilecek sürüm (notlarda yoksa exe'ninki); previous:
+        /// güncellemeden önceki sürüm (yoksa null); note: alt satırdaki ek bilgi; hint: güncellemeden sonra alt bantta.
+        /// </summary>
+        public WhatsNewDialog(string appName, ReleaseNotes notes, string version, string previous, Mode mode, string note, string hint)
+        {
+            string ver = version ?? (notes != null ? notes.Version : null);
+            string who = appName + (string.IsNullOrEmpty(ver) ? "" : " " + ver);
+            Text = (mode == Mode.AfterUpdate ? "Bu sürümde neler yeni" : "Sürüm notları") + "  —  " + appName;
             StartPosition = FormStartPosition.CenterParent;
             Size = new Size(640, 560);
             MinimumSize = new Size(480, 380);
@@ -152,14 +234,14 @@ namespace Hangar
 
             // Üst bant: başlık, tarih / önceki sürüm
             var header = new Panel { Dock = DockStyle.Top, Height = 84, BackColor = Theme.Panel };
-            string heading = mode == Mode.AfterUpdate ? "Hangar " + ver + " sürümüne güncellendi"
-                           : mode == Mode.Preview ? "Hangar " + ver + " ile gelenler"
-                           : "Hangar " + ver + " — Sürüm notları";
+            string heading = mode == Mode.AfterUpdate ? who + " sürümüne güncellendi"
+                           : mode == Mode.Preview ? who + " ile gelenler"
+                           : who + " — Sürüm notları";
             var title = new Label { Text = heading, Font = Theme.CardTitle, ForeColor = Theme.Text, AutoSize = true, UseMnemonic = false, Location = new Point(24, 18) };
             var parts = new List<string>();
             if (notes != null && notes.Date != null) parts.Add("Yayın tarihi: " + notes.Date);
-            if (previous != null) parts.Add("Önceki sürümünüz: " + AppUpdater.Short(AppUpdater.Normalize(previous)));
-            if (mode == Mode.AfterUpdate) parts.Add("Yüklü uygulamalarınız ve ayarlarınız olduğu gibi duruyor");
+            if (previous != null) parts.Add("Önceki sürümünüz: " + previous);
+            if (note != null) parts.Add(note);
             var sub = new Label { Text = string.Join("   ·   ", parts), Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = true, UseMnemonic = false, Location = new Point(25, 50) };
             header.Controls.Add(title);
             header.Controls.Add(sub);
@@ -174,9 +256,9 @@ namespace Hangar
             footer.Controls.Add(close);
             var hint = new Label
             {
-                Text = "Bu notlara sonra Menü → Sürüm notları ile de ulaşabilirsiniz.",
+                Text = hint ?? "",
                 Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = true, UseMnemonic = false,
-                Visible = mode == Mode.AfterUpdate,
+                Visible = mode == Mode.AfterUpdate && hint != null,
             };
             footer.Controls.Add(hint);
             footer.Resize += (s, e) =>
@@ -186,6 +268,23 @@ namespace Hangar
             };
             footer.Paint += (s, e) => { using (var p = new Pen(Theme.Line)) e.Graphics.DrawLine(p, 0, 0, footer.Width, 0); };
 
+            if (notes != null && notes.ItemCount == 0 && notes.Raw.Trim().Length > 0)
+            {
+                // Biçime uymayan notlar (ör. CHANGELOG.txt): düz metin, salt okunur
+                var text = new TextBox
+                {
+                    Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None,
+                    Dock = DockStyle.Fill, BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Body,
+                    Text = notes.Raw.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
+                };
+                var pad = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(24, 16, 12, 12) };
+                pad.Controls.Add(text);
+                Controls.Add(pad);
+                Controls.Add(footer);
+                Controls.Add(header);
+                Shown += (s, e) => { text.SelectionLength = 0; close.Focus(); };
+                return;
+            }
             var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg, Padding = new Padding(24, 8, 24, 16) };
             var view = new NotesView(notes) { Location = new Point(24, 8) };
             body.Controls.Add(view);

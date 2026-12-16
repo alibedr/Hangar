@@ -244,6 +244,7 @@ namespace Hangar
                     // Ortak klasörden yüklenen uygulama: yerel kopyadaki exe çalıştırılır (G5.1). Yerel klasör adı ASCII kimlik.
                     entry.SourceFolder = ResolveFile(folder, baseFolder);
                     entry.ExeRelative = exe;
+                    entry.NotesRelative = Trim(j.Notes) ?? ReleaseNotes.FileName;
                     entry.InstallFolder = System.IO.Path.Combine(installRoot ?? "", unique);
                     entry.Path = System.IO.Path.Combine(entry.InstallFolder, exe);
                     string wd = Trim(j.WorkingDirectory);

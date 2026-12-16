@@ -19,14 +19,12 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
-### Uygulama sürüm notları
+### Tarayıcı sekmesi (öneri, onay bekliyor)
 
-- [ ] Uygulamanın ortak klasöründe exe'nin yanındaki `SurumNotlari.md` (biçim:
-  [Yardim/UygulamaSurumNotlariSablonu.md](Yardim/UygulamaSurumNotlariSablonu.md)) Hangar'da gösterilir: güncelleme
-  penceresinde her uygulamanın yanında "Neler yeni", kartın sağ tık menüsünde "Sürüm notları". Başlıktaki sürüm exe'ninkiyle
-  tutmazsa hatalar.log'a not düşülür; biçime uymayan dosya düz metin gösterilir; farklı ad `apps.json`'da `notlar` alanıyla.
-  Açık soru: güncellemeden sonra notlar kendiliğinden açılsın mı, yalnız menüden mi?
-  - *Kaynak:* Ali Bedir · 11.12.2026 — Şablon repoya eklendi; bir sonraki derlemeyle bir kerelik ayrıca verilecek.
+- [ ] Ana ekranda iki sekme: "Uygulamalar" ve "Tarayıcı". `"tur": "web"` + `"adres"` kayıtları (JSON değişmeden) Tarayıcı
+  sekmesinde sade kartlar olarak görünür; karta tıklanınca adres varsayılan tarayıcıda açılır. Arama iki sekmede de;
+  Tümü / Yüklü / Açık süzgeci yalnız Uygulamalar'da. Web bağlantıları "Açık uygulamalar" listesinde görünmez.
+  - *Kaynak:* Ali Bedir · 16.12.2026
 
 ### Bağlantısız bilgisayarlar için taşınabilir paket
 

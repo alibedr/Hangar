@@ -56,6 +56,11 @@ namespace Hangar
         /// başlatıp kapanıyorsa ya da uygulama yorumlayıcıyla (pythonw, javaw) çalışıyorsa bulunması için (G3.6). Boş olabilir.
         /// </summary>
         public IList<string> ProcessNames { get; internal set; }
+        /// <summary>
+        /// Sürüm notları dosyası, uygulama klasörüne göre (apps.json'da "notlar"; varsayılan SurumNotlari.md). Yalnız ortak
+        /// klasörden yüklenen uygulamalarda (G8.4).
+        /// </summary>
+        public string NotesRelative { get; internal set; }
         /// <summary>Aynı anda en fazla kaç pencere (süreç) açılabilir; varsayılan 1 (G3).</summary>
         public int MaxInstances { get; internal set; }
 
@@ -109,6 +114,7 @@ namespace Hangar
         [DataMember(Name = "klasor", Order = 12, EmitDefaultValue = false)] public string Folder;
         [DataMember(Name = "exe", Order = 13, EmitDefaultValue = false)] public string Exe;
         [DataMember(Name = "surecAdlari", Order = 14, EmitDefaultValue = false)] public List<string> ProcessNames;
+        [DataMember(Name = "notlar", Order = 15, EmitDefaultValue = false)] public string Notes;
     }
 
     // ---------- Kullanıcı ayarları ----------

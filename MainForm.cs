@@ -372,12 +372,17 @@ namespace Hangar
 
         private async void UpdateApps(List<AppUpdateInfo> list)
         {
+            // Hepsi bitince güncellenenlerin notları sırayla gösterilir (araya pencere girmesin)
+            var done = new List<KeyValuePair<AppEntry, string>>();
             foreach (AppUpdateInfo u in list)
             {
                 AppCard card;
                 if (IsDisposed) return;
-                if (_cardById.TryGetValue(u.App.Id, out card)) await InstallAsync(card, true);
+                if (!_cardById.TryGetValue(u.App.Id, out card)) continue;
+                string previous = card.VersionText != null ? "v" + card.VersionText : null;
+                if (await InstallAsync(card, true)) done.Add(new KeyValuePair<AppEntry, string>(card.App, previous));
             }
+            foreach (KeyValuePair<AppEntry, string> d in done) ShowAppNotes(d.Key, false, WhatsNewDialog.Mode.AfterUpdate, d.Value);
         }
 
         /// <summary>Önceki sürüme dön (G8.3): yedekteki sürüm yerine konur; ortaktaki bu sürüm için yeniden haber verilmez.</summary>
@@ -611,6 +616,8 @@ namespace Hangar
             {
                 var card = new AppCard(app, AppIcons.Cached(app));
                 card.ActivateRequested += (s, e) => OnCardAction((AppCard)s);
+                card.UpdateRequested += async (s, e) => await UpdateAppAsync((AppCard)s);
+                card.NotesRequested += (s, e) => ShowAppNotes(((AppCard)s).App, false, WhatsNewDialog.Mode.Menu, null);
                 card.ContextMenuStrip = _cardMenu;
                 _tips.SetToolTip(card, app.Kind == AppKind.Web ? app.Url : app.Path);
                 _cardById[app.Id] = card;
@@ -638,6 +645,7 @@ namespace Hangar
                     if (gen != _metaGeneration) return;
                     Image icon = AppIcons.LoadFull(app);
                     string version = AppVersions.ForApp(app);
+                    bool notes = AppInstaller.IsInstalled(app) && AppNotes.LocalPath(app) != null;
                     AppEntry a = app;
                     try
                     {
@@ -650,6 +658,7 @@ namespace Hangar
                             {
                                 if (icon != null) card.AppIcon = icon;
                                 card.VersionText = version;
+                                card.HasNotes = notes;
                             }
                             _running.Invalidate(true);
                         }));
@@ -794,14 +803,14 @@ namespace Hangar
         }
 
         /// <param name="update">Güncelleme (G8.2): şimdiki sürüm yedeklenir (önceki sürüme dönülebilir).</param>
-        private async Task InstallAsync(AppCard card, bool update)
+        private async Task<bool> InstallAsync(AppCard card, bool update)
         {
             AppEntry app = card.App;
-            if (_installs.ContainsKey(app.Id)) return;
+            if (_installs.ContainsKey(app.Id)) return false;
             if (_launcher.FindInstances(app).Count > 0)
             {
                 _toast.ShowMessage(app.Name + (update ? " açıkken güncellenemez; önce kapatın" : " açıkken yeniden yüklenemez; önce kapatın"), true);
-                return;
+                return false;
             }
             var cts = new CancellationTokenSource();
             _installs[app.Id] = cts;
@@ -820,16 +829,56 @@ namespace Hangar
                 cts.Dispose();
                 if (!card.IsDisposed) card.Installing = false;
             }
-            if (IsDisposed) return;
+            if (IsDisposed) return false;
             _toast.ShowMessage(r.Message, !r.Ok && !r.Cancelled);
             RefreshState();
             if (r.Ok)
             {
-                LoadMetaAsync(new[] { app }, false);   // yerel exe'nin sürümü ve simgesi
+                LoadMetaAsync(new[] { app }, false);   // yerel exe'nin sürümü, simgesi ve notları
                 _appUpdates.RemoveAll(x => x.App.Id == app.Id);
                 if (_settings.DeclinedUpdates.RemoveAll(k => k.StartsWith(app.Id + "|", StringComparison.Ordinal)) > 0) SaveSettings();
                 ApplyUpdatesToCards();
             }
+            return r.Ok;
+        }
+
+        /// <summary>Tek uygulamayı günceller; başarıyla bitince yeni sürümün notları kendiliğinden açılır (G8.4).</summary>
+        private async Task UpdateAppAsync(AppCard card)
+        {
+            string previous = card.VersionText != null ? "v" + card.VersionText : null;
+            if (await InstallAsync(card, true)) ShowAppNotes(card.App, false, WhatsNewDialog.Mode.AfterUpdate, previous);
+        }
+
+        /// <summary>
+        /// Uygulamanın sürüm notlarını gösterir (G8.4). remote: ortak klasördeki yeni sürümün notları (güncellemeden önce);
+        /// değilse yüklü sürümünkü. Güncellemeden sonra notu olmayan uygulamada sessizce geçilir.
+        /// </summary>
+        private void ShowAppNotes(AppEntry app, bool remote, WhatsNewDialog.Mode mode, string previous)
+        {
+            if (IsDisposed) return;
+            string path = remote ? AppNotes.RemotePath(app) : AppNotes.LocalPath(app);
+            if (path == null)
+            {
+                if (mode != WhatsNewDialog.Mode.AfterUpdate)
+                    _toast.ShowMessage(app.Name + (remote ? " yeni sürümü için" : " için") + " sürüm notu bulunamadı", false);
+                return;
+            }
+            string exeVersion = AppVersions.Read(remote ? app.SourceExe : app.Path);
+            ReleaseNotes notes = AppNotes.Load(app, path, exeVersion);
+            if (notes == null)
+            {
+                _toast.ShowMessage(app.Name + " sürüm notları okunamadı; ayrıntı hatalar.log'da", true);
+                return;
+            }
+            string version = notes.Version ?? exeVersion;
+            string hint = mode == WhatsNewDialog.Mode.AfterUpdate ? "Bu notlara sonra kartındaki \"Sürüm notları\" ile de ulaşabilirsiniz." : null;
+            try
+            {
+                using (var d = new WhatsNewDialog(app.Name, notes, version != null ? "v" + version.TrimStart('v') : null,
+                                                  previous, mode, null, hint))
+                    d.ShowDialog(this);
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("sürüm notları gösterilemedi: " + app.Name, ex); }
         }
 
         private void Uninstall(AppEntry app)
@@ -845,6 +894,7 @@ namespace Hangar
             InstallResult r = AppInstaller.Uninstall(app);
             _toast.ShowMessage(r.Message, !r.Ok);
             RefreshState();
+            if (r.Ok) LoadMetaAsync(new[] { app }, false);   // sürüm ortak klasördekine döner, notlar bağlantısı kalkar
         }
 
         private void ShowResult(LaunchResult r)
@@ -893,11 +943,13 @@ namespace Hangar
             });
             var location = new ToolStripMenuItem("Dosya konumunu aç", null, (s, e) => { if (_menuCard != null) OpenFolder(Path.GetDirectoryName(_menuCard.App.Path), _menuCard.App.Path); });
             var copyUrl = new ToolStripMenuItem("Adresi kopyala", null, (s, e) => { if (_menuCard != null) { Clipboard.SetText(_menuCard.App.Url); _toast.ShowMessage("Adres kopyalandı", false); } });
-            var updateApp = new ToolStripMenuItem("Güncelle", null, async (s, e) => { if (_menuCard != null) await InstallAsync(_menuCard, true); });
+            var updateApp = new ToolStripMenuItem("Güncelle", null, async (s, e) => { if (_menuCard != null) await UpdateAppAsync(_menuCard); });
+            var notesItem = new ToolStripMenuItem("Sürüm notları", null, (s, e) => { if (_menuCard != null) ShowAppNotes(_menuCard.App, false, WhatsNewDialog.Mode.Menu, null); });
+            var newNotes = new ToolStripMenuItem("Yeni sürümün notları", null, (s, e) => { if (_menuCard != null) ShowAppNotes(_menuCard.App, true, WhatsNewDialog.Mode.Preview, null); });
             var restore = new ToolStripMenuItem("Önceki sürüme dön", null, (s, e) => { if (_menuCard != null) RestorePrevious(_menuCard); });
             var uninstallSep = new ToolStripSeparator();
             var uninstall = new ToolStripMenuItem("Bu bilgisayardan kaldır", null, (s, e) => { if (_menuCard != null) Uninstall(_menuCard.App); });
-            _cardMenu.Items.AddRange(new ToolStripItem[] { open, install, updateApp, restore, newWin, shortcut, location, copyUrl, uninstallSep, uninstall });
+            _cardMenu.Items.AddRange(new ToolStripItem[] { open, install, updateApp, newNotes, restore, notesItem, newWin, shortcut, location, copyUrl, uninstallSep, uninstall });
             _cardMenu.Opening += (s, e) =>
             {
                 _menuCard = _cardMenu.SourceControl as AppCard;
@@ -921,6 +973,9 @@ namespace Hangar
                 updateApp.Visible = up != null && installed;
                 updateApp.Enabled = !busy;
                 if (up != null) updateApp.Text = "Güncelle (" + up.Text + ")";
+                newNotes.Visible = up != null && installed;
+                if (up != null) newNotes.Text = "Yeni sürümün notları" + (up.ByDate || up.RemoteVersion == null ? "" : " (v" + up.RemoteVersion + ")");
+                notesItem.Visible = _menuCard.HasNotes && installed;
                 string prev = desktop && a.IsManaged && installed ? AppInstaller.BackupLabel(a) : null;
                 restore.Visible = prev != null;
                 restore.Enabled = !busy;

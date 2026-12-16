@@ -84,6 +84,7 @@ değişirse `ayarlar.xml`'deki `CatalogPath` düzenlenir.
 | `roller` | Hayır | Uygulamayı görecek roller. **Şimdilik yalnız kaydedilir**; yetkilendirme sonraki sürümde |
 | `maksPencere` | Hayır | Aynı anda en fazla kaç pencere; varsayılan **1** |
 | `surecAdlari` | Hayır | Uygulama açıldığında görünen süreç adları, ör. `["pythonw"]`. Yalnız exe başka bir programı (klasör dışında) açıp kapanıyorsa ya da uygulama bir yorumlayıcıyla çalışıyorsa gerekir; Hangar bulamadığında `logs\islemler.log`'a hangi süreçlerin açıldığını yazar |
+| `notlar` | Hayır | Sürüm notları dosyası, uygulama klasörüne göre; varsayılan `SurumNotlari.md` (biçim: `Yardim/UygulamaSurumNotlariSablonu.md`). Dosya yoksa notlar gösterilmez; biçime uymayan dosya (ör. `CHANGELOG.txt`) düz metin gösterilir |
 
 Hatalı kayıtlar atlanır, Hangar üstte sarı bir uyarı gösterir (tıklayınca ayrıntı). Örnek liste: `apps.ornek.json`.
 

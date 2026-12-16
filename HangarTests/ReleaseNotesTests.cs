@@ -75,5 +75,55 @@ namespace HangarTests
                     Check.True(item.Count(ch => ch == '.') <= 2, "tek cümle: " + item);
                 }
         }
+
+        [Test]
+        public void Uygulama_BaslikVeSurum()
+        {
+            ReleaseNotes n = ReleaseNotes.Parse("# Logger 2.4 — Sürüm notları\n\n## Bu sürümde yeni\n\n### Eklenenler\n\n- X.\n");
+            Check.Equal("Logger", n.AppName, "uygulama adı");
+            Check.Equal("2.4", n.Version, "sürüm");
+            n = ReleaseNotes.Parse("# Konfigürasyon Kontrol v1.2\n");
+            Check.Equal("Konfigürasyon Kontrol", n.AppName, "boşluklu ad, v ile sürüm");
+            Check.Equal("1.2", n.Version, "v atılır");
+            n = ReleaseNotes.Parse("1.2 sürümünde değişenler:\n* hız\n");
+            Check.Equal(0, n.ItemCount, "biçime uymayan dosya");
+            Check.True(n.Raw.Contains("hız"), "düz metin gösterilir");
+        }
+
+        [Test]
+        public void Uygulama_SurumTutarliligi()
+        {
+            Check.True(AppNotes.VersionMatches("1.14", "1.14.0.0"), "1.14 = 1.14.0.0");
+            Check.True(!AppNotes.VersionMatches("1.13", "1.14"), "eski notlar yeni sürümle gitmiş");
+            Check.True(AppNotes.VersionMatches(null, "1.14"), "notlarda sürüm yok: denetlenmez");
+            Check.True(AppNotes.VersionMatches("1.14", null), "exe'de sürüm yok: denetlenmez");
+        }
+
+        [Test]
+        public void Uygulama_NotlarinYeri()
+        {
+            string dir = CatalogTests.TempDir();
+            try
+            {
+                string src = System.IO.Path.Combine(dir, "ortak", "Logger");
+                System.IO.Directory.CreateDirectory(src);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(src, "Logger.exe"), "x");
+                string json = "{\"uygulamalar\":[" +
+                    "{\"kimlik\":\"logger\",\"ad\":\"Logger\",\"klasor\":\"" + src.Replace("\\", "\\\\") + "\",\"exe\":\"Logger.exe\"}," +
+                    "{\"kimlik\":\"qt\",\"ad\":\"Qt\",\"klasor\":\"" + src.Replace("\\", "\\\\") + "\",\"exe\":\"Logger.exe\",\"notlar\":\"CHANGELOG.txt\"}]}";
+                CatalogLoadResult r = AppCatalogStore.Parse(json, dir, System.IO.Path.Combine(dir, "yerel"));
+                AppEntry logger = r.Apps[0], qt = r.Apps[1];
+                Check.Equal(ReleaseNotes.FileName, logger.NotesRelative, "varsayılan SurumNotlari.md");
+                Check.Equal("CHANGELOG.txt", qt.NotesRelative, "apps.json'daki notlar alanı");
+                Check.Null(AppNotes.RemotePath(logger), "dosya yokken null");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(src, "SurumNotlari.md"), "# Logger 2.4\n");
+                Check.Equal(System.IO.Path.Combine(src, "SurumNotlari.md"), AppNotes.RemotePath(logger), "ortak klasördeki notlar");
+                Check.Null(AppNotes.LocalPath(logger), "yüklenmeden yerelde yok");
+                Check.True(AppInstaller.Install(logger, null, System.Threading.CancellationToken.None).Ok, "yüklendi");
+                Check.NotNull(AppNotes.LocalPath(logger), "notlar klasörle birlikte geldi");
+                Check.Equal("2.4", AppNotes.Load(logger, AppNotes.LocalPath(logger), "2.4.0.0").Version, "okundu");
+            }
+            finally { CatalogTests.Remove(dir); }
+        }
     }
 }
