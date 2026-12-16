@@ -238,6 +238,136 @@ namespace Hangar
         }
     }
 
+    /// <summary>
+    /// Ana ekranın başlık sekmeleri (G9): "Uygulamalar  5" · "Tarayıcı  2". Seçili sekme koyu yazı ve altında vurgu
+    /// çizgisi; diğerleri soluk. Tıklama, ← → ve Ctrl+Tab (MainForm) ile değişir.
+    /// </summary>
+    public sealed class TabStrip : Control
+    {
+        private readonly string[] _items;
+        private readonly int[] _counts;
+        private int _selected;
+        private int _hover = -1;
+        private const int Gap = 28;
+
+        public event EventHandler SelectedIndexChanged;
+
+        public TabStrip(params string[] items)
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            _items = items;
+            _counts = new int[items.Length];
+            for (int i = 0; i < _counts.Length; i++) _counts[i] = -1;
+            Font = Theme.Title;
+            Height = 46;
+            TabStop = true;
+            Cursor = Cursors.Hand;
+            AccessibleRole = AccessibleRole.PageTabList;
+            AccessibleName = "Sekmeler";
+            Fit();
+        }
+
+        public int SelectedIndex
+        {
+            get { return _selected; }
+            set
+            {
+                int v = Math.Max(0, Math.Min(_items.Length - 1, value));
+                if (v == _selected) return;
+                _selected = v;
+                Invalidate();
+                var h = SelectedIndexChanged;
+                if (h != null) h(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary>Sekme adının yanındaki sayı (-1: gösterilmez).</summary>
+        public void SetCount(int index, int count)
+        {
+            if (_counts[index] == count) return;
+            _counts[index] = count;
+            Fit();
+            Invalidate();
+        }
+
+        private string CountText(int i) { return _counts[i] >= 0 ? _counts[i].ToString() : ""; }
+
+        private int ItemWidth(int i)
+        {
+            int w = TextRenderer.MeasureText(_items[i], Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+            string c = CountText(i);
+            if (c.Length > 0) w += 8 + TextRenderer.MeasureText(c, Theme.Body, Size.Empty, TextFormatFlags.NoPadding).Width + 14;
+            return w;
+        }
+
+        private Rectangle ItemRect(int i)
+        {
+            int x = 0;
+            for (int k = 0; k < i; k++) x += ItemWidth(k) + Gap;
+            return new Rectangle(x, 0, ItemWidth(i), Height);
+        }
+
+        private void Fit()
+        {
+            int w = 0;
+            for (int i = 0; i < _items.Length; i++) w += ItemWidth(i) + (i > 0 ? Gap : 0);
+            Width = w + 4;
+        }
+
+        private int HitTest(Point p)
+        {
+            for (int i = 0; i < _items.Length; i++) if (ItemRect(i).Contains(p)) return i;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { int h = HitTest(e.Location); if (h != _hover) { _hover = h; Invalidate(); } base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { int h = HitTest(e.Location); if (h >= 0) SelectedIndex = h; base.OnMouseDown(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            return keyData == Keys.Left || keyData == Keys.Right || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Left) SelectedIndex = _selected - 1;
+            else if (e.KeyCode == Keys.Right) SelectedIndex = _selected + 1;
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
+            for (int i = 0; i < _items.Length; i++)
+            {
+                Rectangle r = ItemRect(i);
+                bool sel = i == _selected;
+                Color fg = sel ? Theme.Text : (i == _hover ? Theme.Mix(Theme.Muted, Theme.Text, 0.5f) : Theme.Muted);
+                int tw = TextRenderer.MeasureText(_items[i], Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                TextRenderer.DrawText(g, _items[i], Font, new Rectangle(r.X, 0, tw + 2, Height - 8), fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                string c = CountText(i);
+                if (c.Length > 0)
+                {
+                    int cw = TextRenderer.MeasureText(c, Theme.Body, Size.Empty, TextFormatFlags.NoPadding).Width + 14;
+                    var pill = new RectangleF(r.X + tw + 8, (Height - 8) / 2f - 11, cw, 22);
+                    Theme.FillRounded(g, sel ? Theme.AccentBg : Theme.Card2, pill, 11);
+                    TextRenderer.DrawText(g, c, Theme.Body, Rectangle.Round(pill), sel ? Theme.Accent : Theme.Muted,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+                if (sel) Theme.FillRounded(g, Theme.Accent, new RectangleF(r.X, Height - 4, r.Width, 3), 1.5f);
+                if (sel && Focused && ShowFocusCues)
+                    using (var pen = new Pen(Theme.Accent) { DashStyle = DashStyle.Dot }) g.DrawRectangle(pen, r.X, 0, r.Width - 1, Height - 6);
+            }
+        }
+    }
+
     /// <summary>Sağ altta beliren, kendiliğinden kaybolan kısa bildirim (arayüzü kilitlemez).</summary>
     public sealed class Toast : Control
     {

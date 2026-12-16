@@ -75,6 +75,18 @@ okunamıyorsa (ne sanal makinedeki ne yerel kopya) uyarı kırmızıdır.
 
 Üst çubuktaki ☀ / ☾ düğmesi koyu ve açık tema arasında geçiş yapar. Seçim saklanır.
 
+## Sekmeler: Uygulamalar ve Tarayıcı
+
+Ana ekranın üstünde iki sekme vardır (yanlarındaki sayı kaç kayıt olduğunu gösterir):
+
+- **Uygulamalar:** bilgisayara yüklenip açılan masaüstü uygulamaları (Yükle, Aç, Öne getir).
+- **Tarayıcı:** web uygulamaları. Karta tıklayınca adres varsayılan tarayıcınızda açılır; yüklemek gerekmez. Sağ tık →
+  **Adresi kopyala**.
+
+**Ctrl+Tab** sekmeler arasında geçer. Arama yalnız açık sekmede arar; aradığınız öbür sekmedeyse Hangar bunu söyler.
+Hangar en son hangi sekmede kaldıysanız onunla açılır. Listeye web uygulaması eklemek için:
+`Yardim/AppsJsonSablonu.md`.
+
 ## Hangar'ı kapatmak
 
 Pencerenin **X**'i Hangar'ı kapatmaz: Hangar görev çubuğunun sağındaki bildirim alanına (gizli simgeler, ˄) iner ve

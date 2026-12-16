@@ -39,4 +39,5 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Uygulama güncellenirken eski sürümü saklanır; sorun olursa kartın menüsünden önceki sürüme dönülebilir.
 - Güncelleme olan uygulamanın kartında Aç'ın yanında Güncelle düğmesi çıkar.
 - Uygulama güncellenince sürüm notları kendiliğinden açılır; karttaki Sürüm notları ile sonra da okunabilir.
+- Ana ekranda Uygulamalar ve Tarayıcı sekmeleri var; web uygulamaları karta tıklanınca tarayıcıda açılır.
 - Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

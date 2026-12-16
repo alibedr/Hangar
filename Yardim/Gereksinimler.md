@@ -117,8 +117,19 @@ Ali Bedir, 10–11.12.2026. Hangar'a eklenen uygulamalar içindir; Hangar'ın ke
 | G8.4 | Uygulama güncellenince sürüm notları kendiliğinden açılır; kartta "Sürüm notları" ile en son sürümün notları istendiğinde görülür (Ali Bedir, 16.12.2026) | Kısmen | Notlar exe'nin yanındaki `SurumNotlari.md` (ya da `notlar`), biçim `Yardim/UygulamaSurumNotlariSablonu.md`; klasörle birlikte kopyalanır (`AppNotes.LocalPath / RemotePath`). Güncellemeden sonra yerel kopyanın notları `WhatsNewDialog` ile açılır (toplu güncellemede hepsi bitince sırayla). Kartta açıklamanın altında "Sürüm notları" bağlantısı (yüklü ve notu varsa); kart menüsünde "Sürüm notları" ve güncelleme varken "Yeni sürümün notları". Başlıktaki sürüm exe'ninkiyle tutmazsa hatalar.log'a not (`VersionMatches`); biçime uymayan dosya düz metin. Testler: `Uygulama_*`. |
 | G8.5 | Güncelleme varsa kartta "Aç"ın yanında bildirim işaretli "Güncelle" düğmesi (Ali Bedir, 16.12.2026) | Kısmen | `AppCard._updateButton` (sağ üstte sarı nokta); durum rozeti yer kalmazsa kısalır ya da yalnız noktaya iner. Uygulama açıksa düğme "önce kapatın" der. |
 
+### G9 — Tarayıcı sekmesi (0.1)
+
+Ali Bedir, 16.12.2026: "İki sekme olmasını istiyorum. Bir uygulamalar bir de browser kısmı için… o karta tıkladığımız
+anda varsayılan tarayıcıda otomatik olarak o linki açacak."
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G9.1 | Ana ekranda iki sekme: Uygulamalar ve Tarayıcı; web uygulamaları JSON'da uygulamalar gibi ad ve adresle yazılır | Kısmen | `TabStrip` ("Uygulamalar 5 · Tarayıcı 2"); `AppFilter.TabOf`: `"tur": "web"` → Tarayıcı. JSON değişmedi (aynı `uygulamalar` listesi; şablon `Yardim/AppsJsonSablonu.md`). Arama sekme içinde; öbür sekmede sonuç varsa söylenir. Tümü / Yüklü / Açık yalnız Uygulamalar'da. Ctrl+Tab ile geçiş; son sekme `AppSettings.SelectedTab`. Testler: `Sekme_*`. |
+| G9.2 | Tarayıcı kartına tıklanınca adres varsayılan tarayıcıda açılır | Kısmen | Web kartı düğmesiz ve kısa (`AppCard.WebCardHeight`): ad, açıklama, kısa adres, "Tarayıcıda aç ↗"; tek tıklama, Enter ya da boşluk açar (`IProcessHost.OpenUrl`). Sağ tık: Adresi kopyala. Web uygulamaları "Açık uygulamalar" listesinde görünmez (tarayıcı sekmeleri izlenemez). |
+| G9.3 | Hangar'ın içinde açma | Açık | Sonraki aşama; YAPILACAKLAR.md. |
+
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 11.12.2026 | İlk derleme (`ilk-surum`): G1–G8 |
+| 0.1 | 16.12.2026 | İlk derleme (`ilk-surum`): G1–G9 |

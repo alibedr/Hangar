@@ -63,5 +63,26 @@ namespace HangarTests
             Check.Equal("iiiscgou", TextFold.Fold("İIıŞÇĞÖÜ"), "tüm Türkçe harfler");
             Check.Equal("", TextFold.Slug("!!!"), "harfsiz ad");
         }
+
+        [Test]
+        public void Sekme_UygulamalarVeTarayici()
+        {
+            IList<AppState> s = States();
+            Check.Equal("salter,vision", Names(AppFilter.Apply(s, "", AppFilterKind.All, AppTab.Apps)), "Uygulamalar: masaüstü");
+            Check.Equal("konfig", Names(AppFilter.Apply(s, "", AppFilterKind.All, AppTab.Browser)), "Tarayıcı: web");
+            Check.Equal("konfig", Names(AppFilter.Apply(s, "", AppFilterKind.Open, AppTab.Browser)), "Tarayıcı'da Açık süzgeci yok sayılır");
+            Check.Equal("salter", Names(AppFilter.Apply(s, "", AppFilterKind.Open, AppTab.Apps)), "Uygulamalar'da süzgeç geçerli");
+            Check.Equal("", Names(AppFilter.Apply(s, "konfig", AppFilterKind.All, AppTab.Apps)), "arama sekme içinde");
+            Check.Equal("konfig", Names(AppFilter.Apply(s, "konfig", AppFilterKind.All, AppTab.Browser)), "öbür sekmede bulunur");
+            Check.True(AppFilter.TabOf(s[2].App) == AppTab.Browser, "web → Tarayıcı");
+        }
+
+        [Test]
+        public void Sekme_KisaAdres()
+        {
+            Check.Equal("18.210.6.81:8080", AppCard.ShortUrl("http://18.210.6.81:8080/"), "şema ve son / atılır");
+            Check.Equal("konfig.local/giris", AppCard.ShortUrl("https://konfig.local/giris"), "yol kalır");
+            Check.Equal("", AppCard.ShortUrl(null), "boş");
+        }
     }
 }

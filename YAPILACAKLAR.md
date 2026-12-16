@@ -19,13 +19,6 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
-### Tarayıcı sekmesi (öneri, onay bekliyor)
-
-- [ ] Ana ekranda iki sekme: "Uygulamalar" ve "Tarayıcı". `"tur": "web"` + `"adres"` kayıtları (JSON değişmeden) Tarayıcı
-  sekmesinde sade kartlar olarak görünür; karta tıklanınca adres varsayılan tarayıcıda açılır. Arama iki sekmede de;
-  Tümü / Yüklü / Açık süzgeci yalnız Uygulamalar'da. Web bağlantıları "Açık uygulamalar" listesinde görünmez.
-  - *Kaynak:* Ali Bedir · 16.12.2026
-
 ### Bağlantısız bilgisayarlar için taşınabilir paket
 
 - [ ] **Pakete aktarma:** Bağlı bilgisayarda Menü → "Yüklü uygulamaları pakete aktar…". Açılan ekranda yüklü
@@ -46,11 +39,17 @@ _Şu an yok._
 - [ ] **Rol bazlı görünürlük:** `roller` alanına göre kullanıcı yalnız yetkili olduğu uygulamaları görsün / açsın.
   - *Kaynak:* Ali Bedir · 10.12.2026
 
-### Hangar içinde sekmeler
+### Web uygulamalarını Hangar'ın içinde açma (sonraki aşama)
 
-- [ ] Uygulamaların Hangar penceresinde sekme olarak açılması; önce web uygulamaları (WebView2). Yerel pencereleri
-  gömmek kırılgan olduğu için ayrıca değerlendirilecek (D4).
-  - *Kaynak:* Ali Bedir · 10.12.2026
+- [ ] `apps.json`'da bağlantı başına seçenek: `"acilis": "hangar"` yazılan web uygulaması Hangar'ın içinde, bir sekmede
+  (WebView2) açılır; yazılmayan varsayılan tarayıcıda açılmaya devam eder. Pilot: Konfigürasyon Kontrol. Hangar içinde
+  açılanlar sağdaki "Açık uygulamalar" listesinde görünür. Tek giriş (SSO) işiyle birlikte ele alınır (oturum Hangar'dan
+  aktarılabilir).
+  - Bedeli: Hangar tek exe olmaktan çıkar (yanına WebView2 DLL'leri, Vision'daki gibi `lib`); her bilgisayarda Edge
+    WebView2 Runtime gerekir (Vision'ın Sentinel sayfası da kullandığı için çoğunda var; bağlantısız bilgisayara elle
+    kurulur); kayıtlı şifre, yer imi, indirme, yazdırma gibi tarayıcı özellikleri Hangar'da yeniden yapılmalı.
+  - *Kaynak:* Ali Bedir · 16.12.2026 — "Belki sonradan Hangar'ın içinde açma şeklinde yapabiliriz." Önce varsayılan
+    tarayıcı (G9), bu madde sonraki aşama.
 
 ## Fikirler
 

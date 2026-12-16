@@ -77,7 +77,7 @@ değişirse `ayarlar.xml`'deki `CatalogPath` düzenlenir.
 | `exe` | `klasor` varsa evet | Exe'nin klasörün içindeki yeri: `Vision.exe` ya da `bin\\Logger.exe` |
 | `yol` | — | Yükleme olmadan doğrudan çalıştırılacak exe (ör. her bilgisayarda kurulu bir program) |
 | `tur` | Hayır | `masaustu` ya da `web`; verilmezse `adres` varsa web, yoksa masaüstü |
-| `adres` | Web'de evet | Tarayıcıda açılacak adres |
+| `adres` | Web'de evet | Tarayıcıda açılacak adres. Web kayıtları ana ekranın **Tarayıcı** sekmesinde görünür; karta tıklanınca varsayılan tarayıcıda açılır. Tam şablon ve örnek: `Yardim/AppsJsonSablonu.md` |
 | `kimlik` | Hayır | Benzersiz, ASCII ad; yerel klasörün adı olur. Verilmezse addan türetilir (`Şalter` → `salter`) |
 | `argumanlar`, `calismaKlasoru` | Hayır | Başlatma argümanları; çalışma klasörü (`klasor` kullanılıyorsa onun içindeki yeri) |
 | `simge` | Hayır | png / jpg / ico dosyası; verilmezse yüklü exe'nin kendi simgesi |

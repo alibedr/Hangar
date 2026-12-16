@@ -146,6 +146,8 @@ namespace Hangar
         public List<string> DeclinedUpdates = new List<string>();
         /// <summary>"Hangar arka planda çalışıyor" balonu bir kez gösterildi (G7.1).</summary>
         public bool TrayHintShown;
+        /// <summary>Son seçili sekme: 0 Uygulamalar, 1 Tarayıcı (G9).</summary>
+        public int SelectedTab;
 
         public const string DefaultCatalogPath = @"\\18.210.6.81\Hangar\apps.json";
 

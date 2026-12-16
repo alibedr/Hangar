@@ -35,7 +35,8 @@ namespace Hangar
         private readonly Panel _body = new Panel();
         private readonly Panel _main = new Panel();
         private readonly Panel _titleArea = new Panel();
-        private readonly Label _title = new Label();
+        /// <summary>Ana ekran sekmeleri (G9): masaüstü uygulamaları / tarayıcıda açılanlar.</summary>
+        private readonly TabStrip _tabs = new TabStrip("Uygulamalar", "Tarayıcı");
         private readonly Label _subtitle = new Label();
         private readonly SegmentFilter _filter = new SegmentFilter("Tümü", "Yüklü", "Açık");
         private readonly Label _banner = new Label();
@@ -99,7 +100,7 @@ namespace Hangar
 
             // ---------- Üst çubuk ----------
             _header = new HeaderBar { Dock = DockStyle.Top, Height = 68 };
-            _search = new SearchBox("Uygulama ara (Ctrl+F)") { Width = 380 };
+            _search = new SearchBox("Ara (Ctrl+F)") { Width = 380 };
             _search.Box.TextChanged += (s, e) => ApplyFilter();
             _search.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { _search.Box.Clear(); e.SuppressKeyPress = true; } };
             _themeButton = new FlatButton("", ButtonKind.Ghost, IconKind.Moon) { Size = new Size(38, 38) };
@@ -127,20 +128,25 @@ namespace Hangar
             _side.Controls.Add(_running);
             _side.Resize += (s, e) => LayoutSide();
 
-            _title.Text = "Uygulamalar";
-            _title.Font = Theme.Title;
-            _title.AutoSize = true;
-            _title.Location = new Point(0, 0);
-            _subtitle.Text = "Bu bilgisayarda olmayan uygulamayı Yükle ile alın; kapalı olanı açın, açık olanı öne getirin.";
+            _tabs.Location = new Point(0, 0);
+            _tabs.SelectedIndex = _settings.SelectedTab;
+            _tabs.SelectedIndexChanged += (s, e) =>
+            {
+                _settings.SelectedTab = _tabs.SelectedIndex;
+                UpdateTabTexts();
+                ApplyFilter();
+                _cards.AutoScrollPosition = Point.Empty;
+            };
             _subtitle.AutoSize = true;
-            _subtitle.Location = new Point(2, 40);
+            _subtitle.Location = new Point(2, 50);
             _filter.SelectedIndexChanged += (s, e) => ApplyFilter();
             _titleArea.Dock = DockStyle.Top;
-            _titleArea.Height = 84;
-            _titleArea.Controls.Add(_title);
+            _titleArea.Height = 92;
+            _titleArea.Controls.Add(_tabs);
             _titleArea.Controls.Add(_subtitle);
             _titleArea.Controls.Add(_filter);
-            _titleArea.Resize += (s, e) => _filter.Location = new Point(Math.Max(0, _titleArea.Width - _filter.Width - 16), 14);
+            _titleArea.Resize += (s, e) => _filter.Location = new Point(Math.Max(0, _titleArea.Width - _filter.Width - 16), 8);
+            UpdateTabTexts();
 
             _banner.Dock = DockStyle.Top;
             _banner.AutoSize = false;
@@ -520,6 +526,11 @@ namespace Hangar
         {
             if (keyData == (Keys.Control | Keys.F)) { _search.Box.Focus(); _search.Box.SelectAll(); return true; }
             if (keyData == Keys.F5) { LoadCatalog(false); return true; }
+            if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab))
+            {
+                _tabs.SelectedIndex = _tabs.SelectedIndex == 0 ? 1 : 0;
+                return true;
+            }
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
@@ -602,7 +613,9 @@ namespace Hangar
             string source = _catalog.FromCache
                 ? "Liste: yerel kopya (" + (_catalog.CacheTime == DateTime.MinValue ? "?" : _catalog.CacheTime.ToString("dd.MM.yyyy HH:mm")) + ")"
                 : "Liste: " + (_catalog.Path ?? _settings.CatalogPath);
-            _status.InfoText = _apps.Count + " uygulama" + (managed > 0 ? " · " + installed + " yüklü" : "") + " · " + source;
+            int web = _apps.Count(x => x.Kind == AppKind.Web);
+            _status.InfoText = (_apps.Count - web) + " uygulama" + (managed > 0 ? " · " + installed + " yüklü" : "") +
+                               (web > 0 ? " · " + web + " web" : "") + " · " + source;
             _status.Invalidate();
         }
 
@@ -626,6 +639,7 @@ namespace Hangar
             _cards.Controls.Add(_empty);
             _cards.ResumeLayout(true);
             ApplyUpdatesToCards();
+            UpdateTabTexts();
             LoadMetaAsync(_apps, true);
         }
 
@@ -764,14 +778,41 @@ namespace Hangar
                 _toast.ShowMessage(unseen[0].Split(':')[0] + " açıldı ama Hangar çalışan sürecini bulamadı; ayrıntı logs\\islemler.log'da", true);
         }
 
+        private AppTab CurrentTab { get { return (AppTab)_tabs.SelectedIndex; } }
+
+        /// <summary>Sekmeye göre alt başlık ve süzgeç (Tarayıcı'da Tümü / Yüklü / Açık yok).</summary>
+        private void UpdateTabTexts()
+        {
+            bool browser = CurrentTab == AppTab.Browser;
+            _subtitle.Text = browser
+                ? "Karta tıklayınca adres varsayılan tarayıcınızda açılır."
+                : "Bu bilgisayarda olmayan uygulamayı Yükle ile alın; kapalı olanı açın, açık olanı öne getirin.";
+            _filter.Visible = !browser;
+            _tabs.SetCount(0, _apps.Count(a => AppFilter.TabOf(a) == AppTab.Apps));
+            _tabs.SetCount(1, _apps.Count(a => AppFilter.TabOf(a) == AppTab.Browser));
+        }
+
         private void ApplyFilter()
         {
-            IList<AppState> visible = AppFilter.Apply(_states, _search.Box.Text, (AppFilterKind)_filter.SelectedIndex);
+            AppTab tab = CurrentTab;
+            string q = _search.Box.Text;
+            IList<AppState> visible = AppFilter.Apply(_states, q, (AppFilterKind)_filter.SelectedIndex, tab);
             var ids = new HashSet<string>(visible.Select(s => s.App.Id));
             _cards.SuspendLayout();
             foreach (KeyValuePair<string, AppCard> kv in _cardById) kv.Value.Visible = ids.Contains(kv.Key);
+            bool browser = tab == AppTab.Browser;
             if (_apps.Count == 0) _empty.Text = _catalog.Error != null ? "Uygulama listesi okunamadı." : "Uygulama listesi boş.";
-            else _empty.Text = _search.Box.Text.Trim().Length > 0 ? "Aramaya uyan uygulama yok." : (_filter.SelectedIndex == 1 ? "Bu bilgisayarda yüklü uygulama yok. Tümü'nden bir uygulamayı Yükle ile alın." : "Şu an açık uygulama yok.");
+            else if (q.Trim().Length > 0)
+            {
+                // Bu sekmede yok ama öbüründe varsa söylenir
+                AppTab other = browser ? AppTab.Apps : AppTab.Browser;
+                int there = AppFilter.Apply(_states, q, AppFilterKind.All, other).Count;
+                _empty.Text = there > 0 ? "Bu sekmede aramaya uyan yok; " + (browser ? "Uygulamalar" : "Tarayıcı") + " sekmesinde " + there + " sonuç var (Ctrl+Tab)."
+                                        : "Aramaya uyan uygulama yok.";
+            }
+            else if (browser) _empty.Text = "Listede tarayıcıda açılacak web uygulaması yok. apps.json'a \"tur\": \"web\" ve \"adres\" ile eklenir.";
+            else if (!_apps.Any(a => AppFilter.TabOf(a) == AppTab.Apps)) _empty.Text = "Listede masaüstü uygulaması yok.";
+            else _empty.Text = _filter.SelectedIndex == 1 ? "Bu bilgisayarda yüklü uygulama yok. Tümü'nden bir uygulamayı Yükle ile alın." : "Şu an açık uygulama yok.";
             _empty.Visible = ids.Count == 0;
             _cards.ResumeLayout(true);
         }
@@ -1043,7 +1084,7 @@ namespace Hangar
             _titleArea.BackColor = Theme.Bg;
             _cards.BackColor = Theme.Bg;
             _side.BackColor = Theme.Bg;
-            _title.ForeColor = Theme.Text;
+            _tabs.Invalidate();
             _subtitle.ForeColor = Theme.Muted;
             _empty.ForeColor = Theme.Muted;
             _header.BackColor = Theme.Panel;

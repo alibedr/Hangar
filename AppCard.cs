@@ -16,6 +16,8 @@ namespace Hangar
     {
         public const int CardWidth = 300;
         public const int CardHeight = 222;
+        /// <summary>Tarayıcı sekmesindeki web kartı (G9.2): düğmesiz, daha kısa; karta tıklanınca adres açılır.</summary>
+        public const int WebCardHeight = 168;
 
         private readonly AppEntry _app;
         private Image _icon;
@@ -46,7 +48,7 @@ namespace Hangar
                      ControlStyles.ResizeRedraw, true);
             _app = app;
             _icon = icon;
-            Size = new Size(CardWidth, CardHeight);
+            Size = new Size(CardWidth, app.Kind == AppKind.Web ? WebCardHeight : CardHeight);
             Margin = new Padding(0, 0, 16, 16);
             AccessibleRole = AccessibleRole.Grouping;
             AccessibleName = app.Name;
@@ -60,7 +62,33 @@ namespace Hangar
             _updateButton.Click += (s, e) => { var h = UpdateRequested; if (h != null) h(this, EventArgs.Empty); };
             Controls.Add(_updateButton);
             _state = new AppState { App = app };
+            if (IsWeb)
+            {
+                // Bütün kart tıklanır; klavyeyle Tab ile gelinip Enter / boşlukla açılır
+                _action.Visible = false;
+                SetStyle(ControlStyles.Selectable, true);
+                TabStop = true;
+                Cursor = Cursors.Hand;
+                AccessibleRole = AccessibleRole.Link;
+                AccessibleName = app.Name + ": tarayıcıda aç";
+            }
             UpdateButton();
+        }
+
+        private bool IsWeb { get { return _app.Kind == AppKind.Web; } }
+
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            return (IsWeb && (keyData == Keys.Enter || keyData == Keys.Space)) || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (IsWeb && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)) { e.Handled = true; RaiseActivate(); }
         }
 
         public AppEntry App { get { return _app; } }
@@ -105,6 +133,16 @@ namespace Hangar
         }
 
         private const string NotesText = "Sürüm notları";
+
+        /// <summary>"http://18.210.6.81:8080/" → "18.210.6.81:8080" (kartta kısa adres).</summary>
+        internal static string ShortUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return "";
+            string u = url.Trim();
+            int p = u.IndexOf("://", StringComparison.Ordinal);
+            if (p >= 0) u = u.Substring(p + 3);
+            return u.TrimEnd('/');
+        }
 
         private Rectangle DescRect { get { return new Rectangle(18, 74, Width - 36, 42); } }
 
@@ -214,16 +252,18 @@ namespace Hangar
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (e.Button == MouseButtons.Left && _hasNotes && NotesRect.Contains(e.Location))
+            if (e.Button != MouseButtons.Left) return;
+            if (_hasNotes && NotesRect.Contains(e.Location))
             {
                 var h = NotesRequested;
                 if (h != null) h(this, EventArgs.Empty);
             }
+            else if (IsWeb) RaiseActivate();   // web kartı: tek tıklama tarayıcıda açar (G9.2)
         }
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
-            if (e.Button == MouseButtons.Left) RaiseActivate();
+            if (e.Button == MouseButtons.Left && !IsWeb) RaiseActivate();   // web kartı tek tıklamayla açılır
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -235,8 +275,9 @@ namespace Hangar
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Theme.FillRounded(g, Theme.Card, r, 14);
             Color border = open ? Theme.Mix(Theme.Line, Theme.On, 0.35f) : Theme.Line;
-            if (_hover) border = Theme.LineStrong;
-            Theme.DrawRounded(g, border, r, 14, 1f);
+            if (_hover) border = IsWeb ? Theme.Accent : Theme.LineStrong;
+            if (IsWeb && Focused && ShowFocusCues) border = Theme.Accent;
+            Theme.DrawRounded(g, border, r, 14, IsWeb && (_hover || Focused) ? 1.5f : 1f);
 
             // Simge (yoksa renkli zemin üzerinde baş harfler)
             var tile = new RectangleF(18, 18, 44, 44);
@@ -306,6 +347,21 @@ namespace Hangar
                 TextRenderer.DrawText(g, NotesText, f, new Rectangle(nr.X + 18, nr.Y, nr.Width, nr.Height), Theme.Accent,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 if (_notesHover) f.Dispose();
+            }
+
+            if (IsWeb)
+            {
+                // Altta adres ve "Tarayıcıda aç ↗"
+                int wy = Height - 48;
+                using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, 18, wy, Width - 18, wy);
+                const string go = "Tarayıcıda aç  ↗";
+                Size gs = TextRenderer.MeasureText(go, Theme.SmallBold, Size.Empty, TextFormatFlags.NoPadding);
+                var goRect = new Rectangle(Width - 18 - gs.Width, wy + 10, gs.Width + 2, 22);
+                TextRenderer.DrawText(g, go, Theme.SmallBold, goRect, _hover || Focused ? Theme.Accent : Theme.Muted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, ShortUrl(_app.Url), Theme.Small, new Rectangle(18, wy + 10, goRect.X - 30, 22), Theme.Muted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                return;
             }
 
             int divY = Height - 72;

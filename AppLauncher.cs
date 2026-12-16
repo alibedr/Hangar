@@ -403,9 +403,25 @@ namespace Hangar
     /// <summary>Kart listesindeki süzgeç: Tümü / Yüklü / Açık (G4.2, G5.3).</summary>
     public enum AppFilterKind { All = 0, Installed = 1, Open = 2 }
 
+    /// <summary>Ana ekranın sekmeleri (G9): masaüstü uygulamaları ve tarayıcıda açılan web uygulamaları.</summary>
+    public enum AppTab { Apps = 0, Browser = 1 }
+
     /// <summary>Arama kutusu ve süzgece göre gösterilecek kartları seçer (arayüzden bağımsız, test edilir).</summary>
     public static class AppFilter
     {
+        /// <summary>Uygulama hangi sekmede: "tur": "web" olanlar Tarayıcı'da, diğerleri Uygulamalar'da (G9.1).</summary>
+        public static AppTab TabOf(AppEntry app)
+        {
+            return app.Kind == AppKind.Web ? AppTab.Browser : AppTab.Apps;
+        }
+
+        /// <summary>Bir sekmede arama (Tarayıcı sekmesinde Tümü / Yüklü / Açık süzgeci yoktur).</summary>
+        public static IList<AppState> Apply(IList<AppState> states, string query, AppFilterKind kind, AppTab tab)
+        {
+            var inTab = states.Where(s => TabOf(s.App) == tab).ToList();
+            return Apply(inTab, query, tab == AppTab.Browser ? AppFilterKind.All : kind);
+        }
+
         public static IList<AppState> Apply(IList<AppState> states, string query, AppFilterKind kind)
         {
             string q = TextFold.Fold((query ?? "").Trim());
