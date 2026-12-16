@@ -215,7 +215,7 @@ namespace Hangar
         /// Herhangi bir uygulamanın notları (G8.4). version: gösterilecek sürüm (notlarda yoksa exe'ninki); previous:
         /// güncellemeden önceki sürüm (yoksa null); note: alt satırdaki ek bilgi; hint: güncellemeden sonra alt bantta.
         /// </summary>
-        public WhatsNewDialog(string appName, ReleaseNotes notes, string version, string previous, Mode mode, string note, string hint)
+        public WhatsNewDialog(string appName, ReleaseNotes notes, string version, string previous, Mode mode, string note, string footerHint)
         {
             string ver = version ?? (notes != null ? notes.Version : null);
             string who = appName + (string.IsNullOrEmpty(ver) ? "" : " " + ver);
@@ -256,9 +256,9 @@ namespace Hangar
             footer.Controls.Add(close);
             var hint = new Label
             {
-                Text = hint ?? "",
+                Text = footerHint ?? "",
                 Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = true, UseMnemonic = false,
-                Visible = mode == Mode.AfterUpdate && hint != null,
+                Visible = mode == Mode.AfterUpdate && footerHint != null,
             };
             footer.Controls.Add(hint);
             footer.Resize += (s, e) =>
