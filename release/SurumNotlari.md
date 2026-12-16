@@ -37,4 +37,6 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Arka plandaki Hangar yeni sürümünü bulunca bildirim verir.
 - Yüklü bir uygulamanın ortak klasörde yeni sürümü varsa kartında yazar ve güncellemek için sorulur.
 - Uygulama güncellenirken eski sürümü saklanır; sorun olursa kartın menüsünden önceki sürüme dönülebilir.
+- Güncelleme olan uygulamanın kartında Aç'ın yanında Güncelle düğmesi çıkar.
+- Uygulama güncellenince sürüm notları kendiliğinden açılır; karttaki Sürüm notları ile sonra da okunabilir.
 - Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

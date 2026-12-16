@@ -88,12 +88,20 @@ Hangar yüklü uygulamaları ortak klasördekilerle karşılaştırır (her aç�
 exe'nin sürümü yüksekse — sürüm bilgisi yoksa dosyası daha yeni tarihliyse — kartta **"güncelleme var"** yazar ve
 **"N uygulama için güncelleme var"** penceresi çıkar. Hangar arka plandaysa pencere kendiliğinden öne gelir.
 
-- **Güncelle:** yeni sürüm kopyalanır; **şimdiki sürüm yedeklenir.** Açık uygulamalar güncellenmez; kapattıktan sonra
+- Kartta **Aç**'ın yanında sarı noktalı **Güncelle** düğmesi de çıkar; tek uygulamayı oradan güncelleyebilirsiniz.
+- **Güncelle:** yeni sürüm kopyalanır; **şimdiki sürüm yedeklenir.** Bitince yeni sürümün **sürüm notları**
+  kendiliğinden açılır. Açık uygulamalar güncellenmez; kapattıktan sonra
   kartın sağ tık menüsünden **Güncelle** ile alın.
 - **Sonra:** ertesi gün yeniden sorulur.
 - **Önceki sürüme dön:** yeni sürümde sorun olursa kartın sağ tık menüsünden seçin; yedekteki sürüm geri gelir
   (yeniden seçilirse yeni sürüme dönülür). Geri döndüğünüz sürüm için bir daha sorulmaz; daha yeni bir sürüm gelince
   sorulur.
+
+### Sürüm notları
+
+Uygulamayı yazanlar yeni sürümle birlikte notlar koyduysa, kartta açıklamanın altında **Sürüm notları** bağlantısı
+görünür; tıklayınca yüklü sürümde nelerin değiştiği açılır. Güncelleme varken kartın sağ tık menüsündeki **Yeni sürümün
+notları** güncellemeden önce okumayı sağlar. Notların biçimi: `Yardim/UygulamaSurumNotlariSablonu.md`.
 
 ## Hangar'ın güncellenmesi
 
