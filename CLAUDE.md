@@ -47,6 +47,6 @@ Documentation index: [`docs/README.md`](docs/README.md).
 After CI is green on a branch, download `Hangar.zip` from the `build-<branch>` pre-release and send it to the product
 owner as a file, with a short Turkish summary of what to test.
 
-Also replace `release/Hangar/` with the zip's contents and commit it (same practice as Vision's `release/Vision/`; see
+Also replace `release/Hangar/` with the zip's `Hangar.exe` and `apps.ornek.json` (notes stay only in `release/SurumNotlari.md`) and commit it (same practice as Vision's `release/Vision/`; see
 [`docs/release-process.md`](docs/release-process.md#updating-release-every-delivered-build-that-the-product-owner-will-use-and-before-every-merge)).
 Never leave `release/` with notes only.

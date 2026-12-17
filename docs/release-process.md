@@ -10,7 +10,7 @@ Releases are produced by CI from `main`. The manual steps, as in Vision, are pre
 | Assets | `Hangar.zip` (`Hangar/Hangar.exe`, `Hangar/apps.ornek.json`, `Hangar/SurumNotlari.md`), `SurumNotlari.md` |
 | Body | `release/SurumNotlari.md` |
 | Kept | Only the latest release is visible; older `vX.Y` releases are deleted, their tags remain |
-| In the repository | `release/Hangar/` = the unzipped current `Hangar.zip` (`Hangar.exe`, `apps.ornek.json`, `SurumNotlari.md`), ready to copy to the share; `release/SurumNotlari.md` = its notes. No older binaries are kept |
+| In the repository | `release/SurumNotlari.md` = the notes; `release/Hangar/` = `Hangar.exe` and `apps.ornek.json` of the current build (product owner, 17.12.2026: notes only at `release/`, not inside `Hangar/`). No older binaries are kept |
 
 ## Release notes (`release/SurumNotlari.md`)
 
@@ -28,8 +28,9 @@ start or within 24 h.
 ## Updating `release/` (every delivered build that the product owner will use, and before every merge)
 
 1. Wait for the green CI run of the branch; download `Hangar.zip` from the `build-<branch>` pre-release.
-2. Replace `release/Hangar/` with the zip's `Hangar/` folder (delete the old folder first, no older binaries are kept).
-3. `release/Hangar/SurumNotlari.md` must equal `release/SurumNotlari.md`.
+2. Replace `release/Hangar/` with `Hangar.exe` and `apps.ornek.json` from the zip's `Hangar/` folder (delete the old
+   folder first; no older binaries are kept). The notes stay only in `release/SurumNotlari.md`; the zip still carries a
+   copy for the share, where the update dialog's "Neler yeni" reads it.
 4. Commit ("release: Hangar <sürüm> dosyaları") and push; `release/**` changes alone do not trigger CI.
 
 The product owner asked for this explicitly (17.12.2026): someone who opens the repository must find the exe and the
