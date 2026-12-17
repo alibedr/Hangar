@@ -1,7 +1,7 @@
 # Release Process
 
-Releases are produced by CI from `main`; the only manual step is updating `release/SurumNotlari.md` on the branch
-before the approved merge.
+Releases are produced by CI from `main`. The manual steps, as in Vision, are preparing the `release/` folder
+(`release/Hangar/` and `release/SurumNotlari.md`) on the branch before the approved merge.
 
 | Item | Value |
 |---|---|
@@ -10,6 +10,7 @@ before the approved merge.
 | Assets | `Hangar.zip` (`Hangar/Hangar.exe`, `Hangar/apps.ornek.json`, `Hangar/SurumNotlari.md`), `SurumNotlari.md` |
 | Body | `release/SurumNotlari.md` |
 | Kept | Only the latest release is visible; older `vX.Y` releases are deleted, their tags remain |
+| In the repository | `release/Hangar/` = the unzipped current `Hangar.zip` (`Hangar.exe`, `apps.ornek.json`, `SurumNotlari.md`), ready to copy to the share; `release/SurumNotlari.md` = its notes. No older binaries are kept |
 
 ## Release notes (`release/SurumNotlari.md`)
 
@@ -24,5 +25,14 @@ fails the build if the title version differs from `AppInfo.Version` or a bullet 
 `\\18.210.6.81\Hangar\` next to `apps.json` (never overwrite `apps.json`). Running Hangars offer the update at the next
 start or within 24 h.
 
-Unlike Vision, the repository does not keep an unzipped copy of the exe under `release/` yet; add it if the product
-owner wants the same practice.
+## Updating `release/` (every delivered build that the product owner will use, and before every merge)
+
+1. Wait for the green CI run of the branch; download `Hangar.zip` from the `build-<branch>` pre-release.
+2. Replace `release/Hangar/` with the zip's `Hangar/` folder (delete the old folder first, no older binaries are kept).
+3. `release/Hangar/SurumNotlari.md` must equal `release/SurumNotlari.md`.
+4. Commit ("release: Hangar <sürüm> dosyaları") and push; `release/**` changes alone do not trigger CI.
+
+The product owner asked for this explicitly (17.12.2026): someone who opens the repository must find the exe and the
+example list next to the notes, as in Vision. `apps.json` is ignored by git everywhere (it is the real list on the share),
+so the example list stays `apps.ornek.json`; on first setup it is copied to the share as `apps.json` and edited
+(`Yardim/AppsJsonSablonu.md`).

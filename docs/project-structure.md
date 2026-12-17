@@ -27,7 +27,8 @@ application source files sit in the repository root (single namespace `Hangar`),
 | `Hangar.ico`, `docs/simge.png`, `docs/simge.svg`, `docs/simge-16.svg` | Application icon (all sizes; 16 px is a simplified drawing), PNG embedded as `Hangar.simge.png` for the header |
 | `HangarTests/` | Test runner, `Check`, `FakeProcessHost`, test classes |
 | `.github/workflows/build-exe.yml` | CI: build, test, package, releases |
-| `Yardim/`, `YAPILACAKLAR.md`, `release/` | Turkish documents |
+| `Yardim/`, `YAPILACAKLAR.md` | Turkish documents |
+| `release/` | `SurumNotlari.md` and `Hangar/` = the unzipped current build (`Hangar.exe`, `apps.ornek.json`, `SurumNotlari.md`), as in Vision |
 
 Naming: one main type per file, named after it; small helper types may share a file. Test methods are Turkish,
 `Area_WhatHappens` (`Ac_AcikUygulamaIkinciKezAcilmazOneGetirilir`).
