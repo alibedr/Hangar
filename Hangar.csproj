@@ -58,6 +58,7 @@
     <Compile Include="AppMeta.cs" />
     <Compile Include="AppUpdate.cs" />
     <Compile Include="AppUpdates.cs" />
+    <Compile Include="AppPackage.cs" />
     <Compile Include="WhatsNew.cs" />
     <Compile Include="RunningPanel.cs" />
     <Compile Include="ThemedDialog.cs">

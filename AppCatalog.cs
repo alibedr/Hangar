@@ -53,11 +53,17 @@ namespace Hangar
         /// kopyayı okur ve FromCache'i işaretler. Göreli yollar her iki durumda da ana listenin klasörüne göre çözülür.
         /// Ağ klasörü cevap vermezse uzun sürebilir: arayüz bunu arka planda çağırır.
         /// </summary>
-        public static CatalogLoadResult LoadWithFallback(string remotePath, string cachePath, string installRoot)
+        public static CatalogLoadResult LoadWithFallback(string remotePath, string cachePath, string installRoot, Func<string, bool> reachable = null)
         {
             string baseFolder = SafeDirectory(remotePath);
-            string remoteText;
-            string remoteError = ReadText(remotePath, out remoteText);
+            string remoteText = null;
+            // Ağ yokken (bağlantısız bilgisayar) Windows'un UNC yolunda uzun beklemesine girilmez: sunucu 1,5 sn'de
+            // yanıt vermezse doğrudan yerel kopyaya geçilir (G10.3)
+            string host = AppUpdater.UncHost(remotePath);
+            Func<string, bool> reach = reachable ?? (h => AppUpdateCheck.Reachable(h));
+            string remoteError = host != null && !reach(host)
+                ? "Ortak klasöre ulaşılamadı (" + host + " yanıt vermedi)."
+                : ReadText(remotePath, out remoteText);
             if (remoteError == null)
             {
                 CatalogLoadResult r = Parse(remoteText, baseFolder, installRoot);

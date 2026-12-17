@@ -40,4 +40,5 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Güncelleme olan uygulamanın kartında Aç'ın yanında Güncelle düğmesi çıkar.
 - Uygulama güncellenince sürüm notları kendiliğinden açılır; karttaki Sürüm notları ile sonra da okunabilir.
 - Ana ekranda Uygulamalar ve Tarayıcı sekmeleri var; web uygulamaları karta tıklanınca tarayıcıda açılır.
+- Seçilen uygulamalar boyutları görülerek taşınabilir pakete aktarılabilir; bağlantısız bilgisayarda paketten tek tıkla yüklenir.
 - Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

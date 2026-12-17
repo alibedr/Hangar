@@ -108,7 +108,7 @@ namespace Hangar
             return result;
         }
 
-        private static bool Reachable(string host)
+        internal static bool Reachable(string host)
         {
             try
             {

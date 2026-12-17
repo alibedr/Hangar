@@ -128,8 +128,19 @@ anda varsayılan tarayıcıda otomatik olarak o linki açacak."
 | G9.2 | Tarayıcı kartına tıklanınca adres varsayılan tarayıcıda açılır | Kısmen | Web kartı düğmesiz ve kısa (`AppCard.WebCardHeight`): ad, açıklama, kısa adres, "Tarayıcıda aç ↗"; tek tıklama, Enter ya da boşluk açar (`IProcessHost.OpenUrl`). Sağ tık: Adresi kopyala. Web uygulamaları "Açık uygulamalar" listesinde görünmez (tarayıcı sekmeleri izlenemez). |
 | G9.3 | Hangar'ın içinde açma | Açık | Sonraki aşama; YAPILACAKLAR.md. |
 
+### G10 — Bağlantısız bilgisayarlar için taşınabilir paket (0.1)
+
+Ali Bedir, 10 ve 17.12.2026: "Hiçbir yerle bağlantısı olmayan bir bilgisayara Hangar'ı koydum, aynı şeyleri kullanabilmek
+istiyorum… hangi uygulamaların konulacağı işaretlenip seçilebilir olacak… hangi uygulamanın dosya boyutu ne kadar."
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G10.1 | Bağlı bilgisayarda yüklü uygulamalar işaretlenip boyutları görülerek pakete aktarılır; yalnız seçilenler alınır | Kısmen | Menü → Yüklü uygulamaları pakete aktar… (`PackageExportDialog`): onay kutuları, uygulama başına boyut (arka planda hesaplanır), seçilenlerin toplamı; hedef klasör sorulur, boş alan denetlenir. `AppPackage.Export`: `Hangar-paketi\` = Hangar.exe + SurumNotlari.md + `hangar-paket.json` (apps.json biçimi, klasor göreli) + `Uygulamalar\<kimlik>\` (yüklü kopya, dosya tarihleri korunur) + BENIOKU.txt. Geçici klasöre yazılır, bitince eskisinin yerine; iptal yarım bırakmaz. Testler: `Paket_*`, `Boyut_Yazimi`. |
+| G10.2 | Bağlantısız bilgisayarda paketteki Hangar açılınca "N uygulama yüklensin mi?" sorulur, tek tıkla yüklenir; yeni pakette yeni / daha yeni olanlar yeniden sorulur | Kısmen | Açılışta Hangar'ın klasöründe paket aranır (`AppPackage.FindIn`); Menü → Paketten yükle… ile başka yerden seçilir. `Offers`: yüklü olmayanlar ve uygulama güncellemesi kuralıyla daha yeni olanlar. Onaylanınca `PackageImportDialog` sırayla yükler (güncellenenler yedeklenir), paketin kayıtları yerel listeye eklenir (`MergeIntoCache`), liste yenilenir. "Şimdi değil" denen aynı paket açılışta yeniden sorulmaz (`AppSettings.DeclinedPackage`). |
+| G10.3 | Bağlantısız bilgisayarda açılış beklemesiz | Kısmen | `LoadWithFallback`: ortak klasörün sunucusu 1,5 sn'de yanıt vermezse doğrudan yerel listeye geçilir. Test: `Liste_UlasilamayanSunucuBeklenmez`. |
+
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 16.12.2026 | İlk derleme (`ilk-surum`): G1–G9 |
+| 0.1 | 17.12.2026 | İlk derleme (`ilk-surum`): G1–G10 |

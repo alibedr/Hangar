@@ -148,6 +148,8 @@ namespace Hangar
         public bool TrayHintShown;
         /// <summary>Son seçili sekme: 0 Uygulamalar, 1 Tarayıcı (G9).</summary>
         public int SelectedTab;
+        /// <summary>"Şimdi değil" denen paket (G10.2): aynı paket için açılışta yeniden sorulmaz.</summary>
+        public string DeclinedPackage;
 
         public const string DefaultCatalogPath = @"\\18.210.6.81\Hangar\apps.json";
 

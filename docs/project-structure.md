@@ -19,6 +19,7 @@ application source files sit in the repository root (single namespace `Hangar`),
 | `AppMeta.cs` | `AppIcons` (icon from exe incl. UNC paths, disk cache, monogram tint), `AppVersions` (exe version) |
 | `AppUpdate.cs` | Self-update (G6): `AppUpdater`, `UpdateWatcher`, `UpdateDialog`, `UpdateCandidate` |
 | `AppUpdates.cs` | App updates (G8): `AppUpdateCheck` (version / date rule, notify rule), `AppUpdateInfo` |
+| `AppPackage.cs` | Portable package (G10): `AppPackage` (export, read, offers, merge into local list), `PackageExportDialog`, `PackageImportDialog` |
 | `WhatsNew.cs` | `ReleaseNotes` (parse embedded `release/SurumNotlari.md`), `WhatsNewDialog` |
 | `RunningPanel.cs` | "Açık uygulamalar" panel |
 | `MainForm.cs` | Main window |

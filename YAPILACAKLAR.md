@@ -19,18 +19,6 @@ _Şu an yok._
 
 ## Planlanan gruplar
 
-### Bağlantısız bilgisayarlar için taşınabilir paket
-
-- [ ] **Pakete aktarma:** Bağlı bilgisayarda Menü → "Yüklü uygulamaları pakete aktar…". Açılan ekranda yüklü
-  uygulamalar onay kutularıyla listelenir ve her birinin dosya boyutu (ve seçilenlerin toplamı) gösterilir. Yalnız
-  işaretlenenler pakete konur; böylece uygulama sayısı artınca herkes yalnız ihtiyacı olanları taşır. Pakette Hangar.exe,
-  seçilen uygulamaların klasörleri ve onların listesi bulunur (bir klasör ya da zip, ör. USB belleğe).
-- [ ] **Paketten yükleme:** Bağlantısız bilgisayarda paketteki Hangar.exe açılır; Hangar ortak klasöre ulaşamaz ama
-  yanındaki paketi görür ve "Bu paketteki N uygulama yüklensin mi?" diye sorar; tek tıkla yükler. Sonradan gelen yeni
-  paketteki yeni ya da daha güncel uygulamalar için aynı soru yeniden çıkar.
-  - *Kaynak:* Ali Bedir · 10.12.2026 — "Hiçbir yerle bağlantısı olmayan bir bilgisayara Hangar'ı koydum, aynı şeyleri
-    kullanabilmek istiyorum."
-
 ### Giriş ve yetki (sonraki sürüm)
 
 - [ ] **Tek giriş (SSO):** Hangar'da bir kez giriş, uygulamalara kullanıcı bilgisinin aktarılması (komut satırı değil;
@@ -53,16 +41,15 @@ _Şu an yok._
 
 ## Fikirler
 
-Yol haritası (10.12.2026 görüşmesi), önem sırasıyla:
+Yol haritası (10.12.2026 görüşmesi; yapılanlar çıkarıldı — güncelleme ve geri alma, sürüm notları, bildirim alanı,
+tarayıcı sekmesi, taşınabilir paket 0.1'de):
 
-1. **Dağıtım:** güncelleme ve geri alma, uygulama başına sürüm notları ("bu sürümde neler yeni"), deneme kanalı,
-   kopyalanan dosyaların bütünlük kontrolü.
+1. **Dağıtım:** deneme kanalı (bazı kullanıcılara önce yeni sürüm), kopyalanan dosyaların bütünlük kontrolü.
 2. **Kimlik ve yetki:** tek giriş, rol bazlı liste (yukarıda).
 3. **Merkezi yönetim:** JSON yerine küçük bir Hangar sunucusu ve web yönetim sayfası; kim hangi sürümü kullanıyor.
 4. **Entegrasyon:** ortak tema dosyası, uygulamalardan Hangar'a bildirim, uygulamalar arası geçiş (ör. Vision'dan
    Şalter'e), "Sorun bildir" ile logları paketleme.
-5. **Günlük kullanım:** favoriler / son açılanlar / kategoriler, sistem tepsisi ve Windows'la açılma, kısayol tuşuyla
-   çağırıp adla açma, web uygulamaları için sekmeler.
+5. **Günlük kullanım:** favoriler / son açılanlar / kategoriler, kısayol tuşuyla çağırıp adla açma.
 
 Diğer:
 
@@ -75,3 +62,5 @@ Diğer:
   kaybolur (D1).
 - **Karta ikinci tıklamada yeni kopya açmak:** Yanlışlıkla çift tıklama kopya açar; aygıt yöneten uygulamalarda tehlikeli
   (D2, D3).
+- **Hangar'ın Windows'la birlikte açılması:** Ürün sahibi istemedi (Ali Bedir, 17.12.2026); Hangar kullanıcı açınca
+  başlar, X ile bildirim alanında kalır (D18).

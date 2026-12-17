@@ -87,6 +87,20 @@ Ana ekranın üstünde iki sekme vardır (yanlarındaki sayı kaç kayıt olduğ
 Hangar en son hangi sekmede kaldıysanız onunla açılır. Listeye web uygulaması eklemek için:
 `Yardim/AppsJsonSablonu.md`.
 
+## Bağlantısız bilgisayar: taşınabilir paket
+
+Ortak klasöre bağlantısı olmayan bir bilgisayarda aynı uygulamaları kullanmak için:
+
+1. **Bağlı bilgisayarda:** **Menü → Yüklü uygulamaları pakete aktar…** Yüklü uygulamalar boyutlarıyla listelenir;
+   ihtiyacınız olanları işaretleyin (alttaki satır seçilenlerin toplam boyutunu gösterir), **Paketi oluştur…** deyip
+   yeri seçin (ör. USB bellek). Orada **Hangar-paketi** klasörü oluşur; içinde Hangar ve seçtiğiniz uygulamalar vardır.
+2. **Bağlantısız bilgisayarda:** **Hangar-paketi** klasöründeki **Hangar.exe**'yi açın. Hangar paketi görür ve
+   **"Bu pakette N uygulama var"** diye sorar; **Yükle** deyin. Uygulamalar bilgisayara kopyalanır ve kartları görünür.
+3. Hangar o bilgisayarda zaten varsa: **Menü → Paketten yükle…** ile paketin klasörünü seçin.
+
+Sonra yeni bir paket getirdiğinizde yalnız yeni ya da daha yeni sürümlü uygulamalar sorulur; güncellenenlerin eski
+sürümü yedeklenir. Paketteki uygulamalar bu bilgisayarda kullandığınız (yüklü) sürümlerdir.
+
 ## Hangar'ı kapatmak
 
 Pencerenin **X**'i Hangar'ı kapatmaz: Hangar görev çubuğunun sağındaki bildirim alanına (gizli simgeler, ˄) iner ve

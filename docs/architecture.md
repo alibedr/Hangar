@@ -97,6 +97,16 @@ All questions and information windows use `ThemedDialog` (themed, safe default),
   `%LOCALAPPDATA%\Hangar\Yedekler\<id>` instead of deleting it; `RestorePrevious` swaps backup and current.
   Checked after every list load and every 24 h (`MainForm._daily`); the notice waits while another dialog is open.
 
+## Portable package (G10)
+
+`AppPackage.Export` writes `Hangar-paketi\` (Hangar.exe, `hangar-paket.json` in `apps.json` format with relative
+`klasor`, `Uygulamalar\<id>\` copied from the local install, BENIOKU.txt) through a temp folder. On start
+`MainForm` looks for a package next to the running exe (`FindIn`); Menu → Paketten yükle picks one. `Offers` uses the
+app-update rule; installs reuse `AppInstaller.Install` with the package as source; `MergeIntoCache` adds the entries to
+`%LOCALAPPDATA%\Hangar\apps.json` with absolute package paths, so cards exist while the share is unreachable. The
+share's list overwrites that cache on the next successful load. `LoadWithFallback` skips an unreachable share host
+after 1.5 s.
+
 ## Tray (G7)
 
 `MainForm` owns a `NotifyIcon`. User close (X) hides the window (`HideToTray`); real exit only through "Hangar'dan çık",

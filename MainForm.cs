@@ -78,6 +78,9 @@ namespace Hangar
         private List<AppUpdateInfo> _pendingNotice;
         private DateTime _lastAppCheckUtc = DateTime.MinValue;
         private bool _checkingApps;
+        /// <summary>Taşınabilir paket (G10): sorulmayı bekleyen paket ve elle mi seçildiği.</summary>
+        private string _pendingPackage;
+        private bool _pendingPackageManual;
         private readonly System.Windows.Forms.Timer _daily = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
 
         /// <summary>İkinci kez açılan Hangar'ın, açık olana "pencereni göster" iletisi (G7.4).</summary>
@@ -186,6 +189,7 @@ namespace Hangar
             _poll.Tick += (s, e) =>
             {
                 if (_pendingNotice != null) TryShowAppNotice();
+                if (_pendingPackage != null) TryOfferPackage();
                 if (Visible && WindowState != FormWindowState.Minimized) RefreshState();
             };
             _daily.Tick += (s, e) => { if (DateTime.UtcNow - _lastAppCheckUtc >= UpdateWatcher.Interval) LoadCatalog(true); };
@@ -298,6 +302,104 @@ namespace Hangar
             if (_updates != null) await _updates.CheckAsync(false, true);
             if (IsDisposed || AppUpdater.RestartAfterExit) return;
             CheckAppUpdates(true);
+        }
+
+        // ---------- Taşınabilir paket (G10) ----------
+
+        private void ExportPackage()
+        {
+            List<AppEntry> installed = _apps.Where(a => a.Kind == AppKind.Desktop && a.IsManaged && AppInstaller.IsInstalled(a)).ToList();
+            if (installed.Count == 0)
+            {
+                ThemedDialog.Info(this, "Pakete aktar", "Bu bilgisayarda yüklü uygulama yok.",
+                    "Pakete yalnız bu bilgisayara yüklenmiş uygulamalar konabilir. Önce Uygulamalar sekmesinden Yükle ile alın.");
+                return;
+            }
+            using (var d = new PackageExportDialog(installed))
+            {
+                d.ShowDialog(this);
+                if (d.Result != null && d.Result.Ok) _toast.ShowMessage(d.Result.Message, false);
+            }
+        }
+
+        /// <summary>Menü → Paketten yükle: klasör seçilir (paketin kendisi ya da içinde Hangar-paketi olan yer).</summary>
+        private void ChoosePackage()
+        {
+            string folder;
+            using (var fb = new FolderBrowserDialog { Description = "Paketi seçin: \"" + AppPackage.FolderName + "\" klasörü ya da onu içeren yer (ör. USB bellek).", ShowNewFolderButton = false })
+            {
+                if (fb.ShowDialog(this) != DialogResult.OK) return;
+                folder = fb.SelectedPath;
+            }
+            string pkg = AppPackage.FindIn(folder);
+            if (pkg == null)
+            {
+                ThemedDialog.Info(this, "Paketten yükle", "Bu klasörde Hangar paketi yok.",
+                    "Paket, içinde " + AppPackage.FileName + " bulunan \"" + AppPackage.FolderName + "\" klasörüdür. Bağlı bir bilgisayarda Menü → Yüklü uygulamaları pakete aktar ile oluşturulur.");
+                return;
+            }
+            _pendingPackage = pkg;
+            _pendingPackageManual = true;
+            TryOfferPackage();
+        }
+
+        /// <summary>
+        /// Paketteki yeni / daha yeni uygulamaları sorar ve yükler. Başka pencere açıkken ya da yükleme sürerken bekler.
+        /// Açılışta "Şimdi değil" denen aynı paket bir daha sorulmaz (menüden seçilirse sorulur).
+        /// </summary>
+        private async void TryOfferPackage()
+        {
+            string folder = _pendingPackage;
+            if (folder == null || IsDisposed) return;
+            if (_installs.Count > 0 || Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible)) return;
+            bool manual = _pendingPackageManual;
+            _pendingPackage = null;
+            CatalogLoadResult pkg = null;
+            List<PackageOffer> offers = null;
+            await Task.Run(() =>
+            {
+                pkg = AppPackage.Read(folder, LocalPaths.InstallRoot);
+                if (pkg.Error == null) offers = AppPackage.Offers(pkg.Apps);
+            });
+            if (IsDisposed) return;
+            if (pkg.Error != null) { _toast.ShowMessage(pkg.Error, true); return; }
+            if (offers.Count == 0)
+            {
+                if (manual) _toast.ShowMessage("Paketteki uygulamalar bu bilgisayarda zaten yüklü ve güncel", false);
+                return;
+            }
+            string sig = AppPackage.Signature(offers);
+            if (!manual && sig == _settings.DeclinedPackage) return;
+            if (!Visible || WindowState == FormWindowState.Minimized) ShowFromTray();
+
+            var sb = new StringBuilder();
+            foreach (PackageOffer o in offers) sb.AppendLine("•  " + o.App.Name + "   " + o.Text);
+            sb.AppendLine();
+            sb.Append("Uygulamalar bu bilgisayara kopyalanır; güncellenenlerin şimdiki sürümü yedeklenir. Paketin yeri: " + folder);
+            var open = offers.Where(o => o.IsUpdate && _launcher.FindInstances(o.App).Count > 0).ToList();
+            if (open.Count > 0)
+                sb.Append(Environment.NewLine + Environment.NewLine + "Açık olduğu için atlanacak: " + string.Join(", ", open.Select(o => o.App.Name)) + ".");
+            string heading = "Bu pakette " + offers.Count + " uygulama " + (offers.All(o => o.IsUpdate) ? "güncellemesi" : "") + " var";
+            if (!ThemedDialog.Confirm(this, heading.Replace("  ", " "), sb.ToString(), "Yükle", "Şimdi değil", false))
+            {
+                _settings.DeclinedPackage = sig;
+                SaveSettings();
+                return;
+            }
+            List<PackageOffer> todo = offers.Where(o => !open.Contains(o)).ToList();
+            List<InstallResult> results;
+            using (var d = new PackageImportDialog(todo))
+            {
+                d.ShowDialog(this);
+                results = d.Results;
+            }
+            try { AppPackage.MergeIntoCache(LocalPaths.CatalogCache, pkg.Apps); }
+            catch (Exception ex) { ErrorText.LogTechnical("paket yerel listeye eklenemedi", ex); }
+            int ok = results.Count(r => r.Ok);
+            InstallResult bad = results.FirstOrDefault(r => !r.Ok && !r.Cancelled);
+            if (bad != null) _toast.ShowMessage(ok + " / " + todo.Count + " uygulama yüklendi. " + bad.Message, true);
+            else _toast.ShowMessage(ok == todo.Count ? "Paketten " + ok + " uygulama yüklendi" : "Paketten yükleme durduruldu (" + ok + " / " + todo.Count + ")", false);
+            LoadCatalog(true);
         }
 
         // ---------- Uygulama güncellemeleri (G8) ----------
@@ -449,6 +551,9 @@ namespace Hangar
                 _settings.LastSeenVersion = AppInfo.Version;
                 SaveSettings();
             }
+            // Hangar bir paketin içinden açıldıysa (bağlantısız bilgisayar) paketteki uygulamalar sorulur (G10.2)
+            string here = AppPackage.FindIn(AppDomain.CurrentDomain.BaseDirectory);
+            if (here != null) { _pendingPackage = here; _pendingPackageManual = false; }
             if (!show) { _updates.Start(); return; }
             var w = new System.Windows.Forms.Timer { Interval = 500 };
             w.Tick += (s, a) =>
@@ -967,6 +1072,10 @@ namespace Hangar
             _menu.Items.Add("Kayıt klasörünü aç (logs)", null, (s, e) => OpenFolder(ErrorText.LogFolder, null));
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Güncellemeleri denetle", null, (s, e) => CheckAllUpdates());
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add("Yüklü uygulamaları pakete aktar…", null, (s, e) => ExportPackage());
+            _menu.Items.Add("Paketten yükle…", null, (s, e) => ChoosePackage());
+            _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add("Sürüm notları", null, (s, e) => ShowWhatsNew(null, WhatsNewDialog.Mode.Menu));
             _menu.Items.Add("Hakkında", null, (s, e) => ShowAbout());
             _menu.Items.Add(new ToolStripSeparator());
