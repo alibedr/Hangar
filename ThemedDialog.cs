@@ -116,6 +116,7 @@ namespace Hangar
         {
             using (var d = new ThemedDialog(AppInfo.Name, heading, message, yesText, noText ?? "Vazgeç", danger))
             {
+                Prepare(d, owner);
                 d.ShowDialog(owner);
                 return d._answer;
             }
@@ -125,7 +126,19 @@ namespace Hangar
         public static void Info(IWin32Window owner, string title, string heading, string message)
         {
             using (var d = new ThemedDialog(title ?? AppInfo.Name, heading, message, "Tamam", null, false))
+            {
+                Prepare(d, owner);
                 d.ShowDialog(owner);
+            }
+        }
+
+        /// <summary>Sahibi olmayan pencere (ör. açılıştaki kurulum sorusu): ekranın ortasında, görev çubuğunda ve önde.</summary>
+        private static void Prepare(ThemedDialog d, IWin32Window owner)
+        {
+            if (owner != null) return;
+            d.StartPosition = FormStartPosition.CenterScreen;
+            d.ShowInTaskbar = true;
+            d.TopMost = true;
         }
     }
 }

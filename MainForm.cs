@@ -416,14 +416,18 @@ namespace Hangar
             try
             {
                 List<AppEntry> apps = _apps.ToList();
-                List<AppUpdateInfo> found = await Task.Run(() => AppUpdateCheck.CheckAll(apps));
+                int busy = 0;
+                List<AppUpdateInfo> found = await Task.Run(() => AppUpdateCheck.CheckAll(apps, null, out busy));
                 _lastAppCheckUtc = DateTime.UtcNow;
+                // Yeni sürümü şu an ortak klasöre kopyalanan uygulama varsa 10 dakika sonra yeniden bakılır (G11.2)
+                if (busy > 0) _lastAppCheckUtc = DateTime.UtcNow - UpdateWatcher.Interval + ShareSafety.RetryAfter;
                 if (IsDisposed) return;
                 _appUpdates = found;
                 ApplyUpdatesToCards();
                 List<AppUpdateInfo> notify = manual ? found
                     : AppUpdateCheck.ToNotify(found, _settings.DeclinedUpdates, _snoozedUtc, DateTime.UtcNow);
                 if (notify.Count > 0) { _pendingNotice = notify; TryShowAppNotice(); }
+                else if (manual && busy > 0) _toast.ShowMessage("Bir uygulamanın " + ShareSafety.BusyMessage, false);
                 else if (manual) _toast.ShowMessage("Yüklü uygulamalar güncel", false);
             }
             catch (Exception ex) { ErrorText.LogTechnical("uygulama güncellemeleri denetlenemedi", ex); }

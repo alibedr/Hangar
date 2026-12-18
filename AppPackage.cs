@@ -606,7 +606,7 @@ namespace Hangar
                     if (p.Percent == last) return;
                     last = p.Percent;
                     ((IProgress<int>)progress).Report(p.Percent);
-                }, _cts.Token, o.IsUpdate));
+                }, _cts.Token, o.IsUpdate, false));
                 Results.Add(r);
             }
             _working = false;

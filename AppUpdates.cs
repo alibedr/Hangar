@@ -89,6 +89,17 @@ namespace Hangar
         /// </summary>
         public static List<AppUpdateInfo> CheckAll(IEnumerable<AppEntry> apps, Func<string, bool> reachable = null)
         {
+            int busy;
+            return CheckAll(apps, reachable, out busy);
+        }
+
+        /// <summary>
+        /// busy: ortak klasörü şu an değişen (yeni sürümü kopyalanan) ve bu yüzden bu sefer bildirilmeyen uygulama sayısı;
+        /// çağıran kısa süre sonra yeniden bakar (G11.2).
+        /// </summary>
+        public static List<AppUpdateInfo> CheckAll(IEnumerable<AppEntry> apps, Func<string, bool> reachable, out int busy)
+        {
+            busy = 0;
             reachable = reachable ?? (h => Reachable(h));
             var hosts = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var result = new List<AppUpdateInfo>();
@@ -103,7 +114,9 @@ namespace Hangar
                     if (!ok) continue;
                 }
                 AppUpdateInfo u = Check(app);
-                if (u != null) result.Add(u);
+                if (u == null) continue;
+                if (ShareSafety.IsBusy(app.SourceFolder, true, DateTime.UtcNow)) { busy++; continue; }
+                result.Add(u);
             }
             return result;
         }

@@ -164,6 +164,7 @@ namespace Hangar
             Directory.CreateDirectory(staging);   // yazma izni yoksa burada anlaşılır
             try
             {
+                if (ShareSafety.IsBusy(sourceDir, false, DateTime.UtcNow)) throw new ShareBusyException(ExeName);
                 List<string> files = SourceFiles(sourceDir);
                 if (!files.Any(f => string.Equals(f, ExeName, StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("Sürüm klasöründe " + ExeName + " yok: " + sourceDir);
@@ -332,6 +333,8 @@ namespace Hangar
         {
             public UpdateCandidate Found;
             public string Problem;   // null: klasöre bakıldı
+            /// <summary>Yeni sürüm bulundu ama şu an ortak klasöre kopyalanıyor (G11.2): kısa süre sonra yeniden bakılır.</summary>
+            public bool Busy;
         }
 
         /// <summary>
@@ -361,7 +364,10 @@ namespace Hangar
                     ErrorText.LogDetail("güncelleme: " + folder + " taraması zaman aşımına uğradı; atlandı", null);
                     return new SearchResult { Problem = "ortak klasör zamanında cevap vermedi (" + folder + ")" };
                 }
-                return new SearchResult { Found = scan.Result };
+                UpdateCandidate found = scan.Result;
+                if (found != null && ShareSafety.IsBusy(found.Folder, false, DateTime.UtcNow))
+                    return new SearchResult { Busy = true };
+                return new SearchResult { Found = found };
             });
         }
 
@@ -451,8 +457,10 @@ namespace Hangar
             {
                 AppUpdater.SearchResult r = await AppUpdater.SearchAsync(_folder());
                 _lastCheckUtc = DateTime.UtcNow;
+                // Yeni Hangar şu an kopyalanıyorsa 10 dakika sonra yeniden bakılır (günlük denetimi beklemeden)
+                if (r.Busy) _lastCheckUtc = DateTime.UtcNow - Interval + ShareSafety.RetryAfter;
                 if (_owner.IsDisposed) return;
-                if (r.Problem == null && !SameCandidate(r.Found, Available))
+                if (r.Problem == null && !r.Busy && !SameCandidate(r.Found, Available))
                 {
                     Available = r.Found;
                     Action h = Changed;
@@ -466,7 +474,10 @@ namespace Hangar
                 }
                 if (!manual) return;
                 string current = AppUpdater.Short(AppUpdater.CurrentVersion);
-                if (r.Problem != null)
+                if (r.Busy)
+                    ThemedDialog.Info(_owner, "Güncellemeleri denetle", "Yeni Hangar şu an ortak klasöre kopyalanıyor.",
+                        "Birkaç dakika sonra Hangar kendisi yeniden bakacak; isterseniz siz de yeniden denetleyin.");
+                else if (r.Problem != null)
                     ThemedDialog.Info(_owner, "Güncellemeleri denetle", "Güncelleme denetlenemedi.",
                         "Neden: " + r.Problem + "." + Environment.NewLine + Environment.NewLine +
                         "Hangar " + current + " ile çalışmaya devam edebilirsiniz; bir sonraki açılışta yeniden bakılır.");

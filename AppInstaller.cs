@@ -30,6 +30,8 @@ namespace Hangar
     {
         public bool Ok;
         public bool Cancelled;
+        /// <summary>Ortak klasörde yeni sürüm şu an kopyalanıyor; birkaç dakika sonra yeniden denenmeli (G11.2).</summary>
+        public bool Busy;
         public string Message;
 
         public InstallResult(bool ok, string message) { Ok = ok; Message = message; }
@@ -60,7 +62,11 @@ namespace Hangar
         /// Güncelleme (G8.3): var olan kopya silinmez, yedek klasörüne alınır (bir önceki yedeğin yerine); kullanıcı yeni
         /// sürümde sorun görürse <see cref="RestorePrevious"/> ile ona döner.
         /// </param>
-        public static InstallResult Install(AppEntry app, Action<InstallProgress> progress, CancellationToken cancel, bool keepBackup = false)
+        /// <param name="checkBusy">
+        /// Ortak klasörde yeni sürüm şu an kopyalanıyorsa (son 2 dakikada değişen dosya) yüklemeye başlanmaz (G11.2).
+        /// Paketten yüklemede kapalıdır (paket yeni kopyalanmış olabilir, yazan biri yoktur).
+        /// </param>
+        public static InstallResult Install(AppEntry app, Action<InstallProgress> progress, CancellationToken cancel, bool keepBackup = false, bool checkBusy = true)
         {
             string verb = keepBackup ? "güncellendi" : "yüklendi";
             string fail = keepBackup ? " güncellenemedi" : " yüklenemedi";
@@ -69,6 +75,8 @@ namespace Hangar
                 return Log(app, new InstallResult(false, app.Name + fail + ": ortak klasöre ulaşılamıyor (" + app.SourceFolder + ")"));
             if (!File.Exists(app.SourceExe))
                 return Log(app, new InstallResult(false, app.Name + fail + ": klasörde " + app.ExeRelative + " yok (" + app.SourceFolder + ")"));
+            if (checkBusy && ShareSafety.IsBusy(app.SourceFolder, true, DateTime.UtcNow))
+                return Log(app, new InstallResult(false, app.Name + fail + ": " + ShareSafety.BusyMessage) { Busy = true });
 
             string root = Path.GetDirectoryName(app.InstallFolder);
             string temp = Path.Combine(root, "." + app.Id + ".yukleniyor-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -89,6 +97,9 @@ namespace Hangar
                 {
                     cancel.ThrowIfCancellationRequested();
                     string target = Path.Combine(temp, Relative(app.SourceFolder, f));
+                    var before = new FileInfo(f);
+                    long lenBefore = before.Length;
+                    DateTime timeBefore = before.LastWriteTimeUtc;
                     using (var src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var dst = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
                     {
@@ -101,7 +112,11 @@ namespace Hangar
                             Report(progress, p);
                         }
                     }
-                    File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(f));
+                    // Kopyalanırken ortak klasördeki dosya değiştiyse (biri yeni sürümü yazıyor) yarım kopya alınmaz
+                    var after = new FileInfo(f);
+                    if (after.Length != lenBefore || after.LastWriteTimeUtc != timeBefore || new FileInfo(target).Length != lenBefore)
+                        throw new ShareBusyException(Relative(app.SourceFolder, f));
+                    File.SetLastWriteTimeUtc(target, timeBefore);
                     p.DoneFiles++;
                     Report(progress, p);
                 }
@@ -250,17 +265,9 @@ namespace Hangar
         {
             try
             {
-                string lnk = ShortcutPath(app);
-                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-                object shell = Activator.CreateInstance(shellType);
-                object link = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
-                Type linkType = link.GetType();
-                linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { app.Path });
-                linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link,
-                    new object[] { !string.IsNullOrEmpty(app.WorkingDirectory) ? app.WorkingDirectory : Path.GetDirectoryName(app.Path) });
-                if (!string.IsNullOrEmpty(app.Arguments)) linkType.InvokeMember("Arguments", BindingFlags.SetProperty, null, link, new object[] { app.Arguments });
-                if (!string.IsNullOrEmpty(app.Description)) linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { app.Description });
-                linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+                WriteShortcut(ShortcutPath(app), app.Path,
+                    !string.IsNullOrEmpty(app.WorkingDirectory) ? app.WorkingDirectory : Path.GetDirectoryName(app.Path),
+                    app.Arguments, app.Description);
                 return Log(app, new InstallResult(true, app.Name + " için masaüstüne kısayol kondu"));
             }
             catch (Exception ex)
@@ -268,6 +275,20 @@ namespace Hangar
                 ErrorText.LogTechnical("kısayol oluşturulamadı: " + app.Name, ex);
                 return Log(app, new InstallResult(false, app.Name + " için kısayol oluşturulamadı"));
             }
+        }
+
+        /// <summary>.lnk kısayolu yazar (varsa üzerine). Hata fırlatır.</summary>
+        internal static void WriteShortcut(string lnk, string target, string workingDirectory, string arguments, string description)
+        {
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            object shell = Activator.CreateInstance(shellType);
+            object link = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+            Type linkType = link.GetType();
+            linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { target });
+            linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { workingDirectory ?? Path.GetDirectoryName(target) });
+            if (!string.IsNullOrEmpty(arguments)) linkType.InvokeMember("Arguments", BindingFlags.SetProperty, null, link, new object[] { arguments });
+            if (!string.IsNullOrEmpty(description)) linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { description });
+            linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         }
 
         /// <summary>Kısayolun gösterdiği dosya; okunamazsa null.</summary>
@@ -314,6 +335,7 @@ namespace Hangar
         /// <summary>Kopyalama / silme hatasının Türkçe nedeni.</summary>
         internal static string DescribeCopy(Exception ex)
         {
+            if (ex is ShareBusyException) return ShareSafety.BusyMessage;
             if (ex is UnauthorizedAccessException) return "erişim izni yok ya da bir dosya kullanımda";
             if (ex is DirectoryNotFoundException) return "klasör bulunamadı";
             if (ex is PathTooLongException) return "dosya yolu çok uzun";

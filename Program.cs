@@ -20,6 +20,7 @@ namespace Hangar
             // önceki güncellemeden kalan .eski dosyalar silinir (G6.3)
             AppUpdater.PrepareAtStartup(args);
             bool createdNew;
+            string installed = null;
             using (var mutex = new Mutex(true, SingleInstanceName, out createdNew))
             {
                 if (!createdNew)
@@ -35,10 +36,17 @@ namespace Hangar
                 AppSettings settings = SettingsStore.Load(settingsPath);
                 Theme.Initialize(settings.Theme);
 
-                var launcher = new AppLauncher(new WindowsProcessHost());
-                Application.Run(new MainForm(launcher, settings, settingsPath));
+                // Ortak klasörden (ağdan) açıldıysa: kurulu Hangar'ı aç ya da bu bilgisayara kurmayı öner (G11.1)
+                installed = HangarSetup.HandleStart();
+                if (installed == null)
+                {
+                    var launcher = new AppLauncher(new WindowsProcessHost());
+                    Application.Run(new MainForm(launcher, settings, settingsPath));
+                }
                 GC.KeepAlive(mutex);
             }
+            // Kurulu Hangar, tek kopya kilidi bırakıldıktan sonra açılır
+            if (installed != null) { HangarSetup.Launch(installed); return; }
             // Güncelleme yapıldıysa yeni sürüm, tek kopya kilidi bırakıldıktan sonra başlatılır
             AppUpdater.RestartIfRequested();
         }
