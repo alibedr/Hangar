@@ -22,8 +22,9 @@ The notes are embedded in the exe and shown once after a self-update (G6.4); `Re
 fails the build if the title version differs from `AppInfo.Version` or a bullet breaks the rules.
 
 **Publishing a new Hangar to users:** put the contents of `Hangar.zip` (`Hangar.exe`, `SurumNotlari.md`, …) into
-`\\18.210.6.81\Hangar\` next to `apps.json` (never overwrite `apps.json`). Running Hangars offer the update at the next
-start or within 24 h.
+`\\18.210.6.81\Hangar\` next to `apps.json` (never overwrite `apps.json`), ideally under temporary names that are renamed
+when the copy is complete (G11.2). Running Hangars offer the update at the next start or within 24 h (a copy younger
+than 2 min is offered 10 min later). First rollout: users open `Hangar.exe` on the share and choose "Kur ve aç" (G11.1).
 
 ## Updating `release/` (every delivered build that the product owner will use, and before every merge)
 

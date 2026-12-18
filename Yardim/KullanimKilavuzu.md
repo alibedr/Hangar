@@ -75,6 +75,32 @@ okunamıyorsa (ne sanal makinedeki ne yerel kopya) uyarı kırmızıdır.
 
 Üst çubuktaki ☀ / ☾ düğmesi koyu ve açık tema arasında geçiş yapar. Seçim saklanır.
 
+## Hangar'ı ilk kez kurmak
+
+Ortak klasördeki **`\\18.210.6.81\Hangar\Hangar.exe`**'yi çift tıklayın. Hangar **"Hangar bu bilgisayara kurulsun mu?"**
+diye sorar; **Kur ve aç** deyin. Hangar kendi klasörünüze (`%LOCALAPPDATA%\Programs\Hangar`) kurulur, masaüstüne ve
+Başlat menüsüne **Hangar** kısayolu konur ve açılır. Yönetici izni gerekmez. Sonraki sürümler kendiliğinden gelir.
+
+Ortak klasördeki Hangar.exe'yi yine açarsanız soru sorulmadan bilgisayarınızdaki Hangar açılır.
+
+## Yöneticiler için: yeni sürüm yayınlama ve izinler
+
+**Yarım kopyaya karşı:** Hangar, ortak klasörde son 2 dakikada değişen bir uygulama klasörünü "şu an kopyalanıyor"
+sayar: o sırada Yükle / Güncelle'ye basan kullanıcıya "birkaç dakika sonra yeniden deneyin" der, güncelleme bildirimini
+10 dakika erteler. Yine de en güvenlisi şu yayınlama yoludur:
+
+1. Yeni sürümü önce yanına, geçici adlı bir klasöre kopyalayın (ör. `Logger.yeni`).
+2. Kopyalama bitince eski klasörün adını değiştirin (`Logger.eski`), yeni klasöre asıl adını verin (`Logger`).
+3. Sürüm notlarını (`SurumNotlari.md`) aynı klasöre koymayı unutmayın; işiniz bitince `Logger.eski`'yi silin.
+
+Hangar'ın yeni sürümünde de aynı yol: `Hangar.exe` ve `SurumNotlari.md`'yi geçici adla kopyalayıp sonra adlarını
+değiştirin. `apps.json`'ın üzerine yazmayın.
+
+**Ortak klasörün izinleri:** `\\18.210.6.81\Hangar` ve `\\18.210.6.81\HangarUygulamalari` klasörlerinde herkese
+**yalnız okuma**, değiştirme izni yalnız yöneticiye (ya da küçük bir yönetici grubuna) verilmelidir. Böylece listeye
+uygulama eklemek, yeni sürüm koymak ve Hangar'ı güncellemek yalnız yöneticinin elindedir. Bir kullanıcının kendi
+bilgisayarındaki liste kopyasını değiştirmesi yalnız onu etkiler ve ortak klasöre ilk ulaşıldığında silinir.
+
 ## Sekmeler: Uygulamalar ve Tarayıcı
 
 Ana ekranın üstünde iki sekme vardır (yanlarındaki sayı kaç kayıt olduğunu gösterir):

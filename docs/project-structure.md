@@ -20,6 +20,8 @@ application source files sit in the repository root (single namespace `Hangar`),
 | `AppUpdate.cs` | Self-update (G6): `AppUpdater`, `UpdateWatcher`, `UpdateDialog`, `UpdateCandidate` |
 | `AppUpdates.cs` | App updates (G8): `AppUpdateCheck` (version / date rule, notify rule), `AppUpdateInfo` |
 | `AppPackage.cs` | Portable package (G10): `AppPackage` (export, read, offers, merge into local list), `PackageExportDialog`, `PackageImportDialog` |
+| `HangarSetup.cs` | Install Hangar from the share to `%LOCALAPPDATA%\Programs\Hangar` (G11.1) |
+| `ShareSafety.cs` | "Being published" check for share folders (G11.2) |
 | `WhatsNew.cs` | `ReleaseNotes` (parse embedded `release/SurumNotlari.md`), `WhatsNewDialog` |
 | `RunningPanel.cs` | "Açık uygulamalar" panel |
 | `MainForm.cs` | Main window |

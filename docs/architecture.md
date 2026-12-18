@@ -97,6 +97,20 @@ All questions and information windows use `ThemedDialog` (themed, safe default),
   `%LOCALAPPDATA%\Hangar\Yedekler\<id>` instead of deleting it; `RestorePrevious` swaps backup and current.
   Checked after every list load and every 24 h (`MainForm._daily`); the notice waits while another dialog is open.
 
+## First run from the share (G11.1)
+
+`Program.Main` → `HangarSetup.HandleStart` after the mutex, before `MainForm`: if the exe runs from a network location,
+an installed copy in `%LOCALAPPDATA%\Programs\Hangar` with the same or a newer version is started instead; otherwise the
+user is asked to install (or update) it there (exe, .config, notes via staging + `AppUpdater.Swap`), desktop and Start
+menu shortcuts are written, and the installed copy is started after the mutex is released.
+
+## Publishing safety (G11.2)
+
+`ShareSafety.IsBusy` (network folders only): newest creation / write time within 2 min (or up to 30 min in the future)
+means "being copied". `AppInstaller.Install` refuses (`InstallResult.Busy`) and also aborts when a source file's size or
+write time changes during the copy; `AppUpdateCheck.CheckAll` and `AppUpdater.SearchAsync` postpone the offer and the
+next check runs 10 min later.
+
 ## Portable package (G10)
 
 `AppPackage.Export` writes `Hangar-paketi\` (Hangar.exe, `hangar-paket.json` in `apps.json` format with relative

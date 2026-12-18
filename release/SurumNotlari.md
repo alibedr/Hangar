@@ -41,4 +41,6 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Uygulama güncellenince sürüm notları kendiliğinden açılır; karttaki Sürüm notları ile sonra da okunabilir.
 - Ana ekranda Uygulamalar ve Tarayıcı sekmeleri var; web uygulamaları karta tıklanınca tarayıcıda açılır.
 - Seçilen uygulamalar boyutları görülerek taşınabilir pakete aktarılabilir; bağlantısız bilgisayarda paketten tek tıkla yüklenir.
+- Ortak klasördeki Hangar açılınca Hangar bu bilgisayara tek tıkla kurulur, kısayolları konur.
+- Yeni sürüm ortak klasöre kopyalanırken yarım dosyalar alınmaz; güncelleme birkaç dakika sonra sunulur.
 - Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

@@ -51,6 +51,15 @@ tarayıcı sekmesi, taşınabilir paket 0.1'de):
    Şalter'e), "Sorun bildir" ile logları paketleme.
 5. **Günlük kullanım:** favoriler / son açılanlar / kategoriler, kısayol tuşuyla çağırıp adla açma.
 
+1.0 sonrası öneriler (18.12.2026; ürün sahibi "şimdilik dursun" dedi):
+
+- **Liste denetimi (yönetici için):** Menü → Listeyi denetle: her kayıt için exe ortak klasörde var mı, sürümü, sürüm
+  notu var mı / sürümü tutuyor mu, adres geçerli mi.
+- **Sorun bildir:** Hangar kayıtları, apps.json ve sürüm bilgileri tek zip'te; e-postayla gönderilir.
+- **İmzalı liste:** apps.json yöneticideki bir anahtarla imzalanır; Hangar imzası tutmayan listeyi reddeder.
+- **Kim hangi sürümü kullanıyor:** her Hangar ortak klasöre küçük durum dosyası yazar (sunucu gerekmez).
+- **Son kullanılanlar / favoriler** ve **kısayol tuşuyla çağırma** (ör. Ctrl+Alt+H).
+
 Diğer:
 
 - Python gibi yorumlayıcıyla başlatılan uygulamalar için tanıma (komut satırına bakarak); şimdilik bu tür araçların

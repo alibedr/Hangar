@@ -139,8 +139,18 @@ istiyorum… hangi uygulamaların konulacağı işaretlenip seçilebilir olacak�
 | G10.2 | Bağlantısız bilgisayarda paketteki Hangar açılınca "N uygulama yüklensin mi?" sorulur, tek tıkla yüklenir; yeni pakette yeni / daha yeni olanlar yeniden sorulur | Kısmen | Açılışta Hangar'ın klasöründe paket aranır (`AppPackage.FindIn`); Menü → Paketten yükle… ile başka yerden seçilir. `Offers`: yüklü olmayanlar ve uygulama güncellemesi kuralıyla daha yeni olanlar. Onaylanınca `PackageImportDialog` sırayla yükler (güncellenenler yedeklenir), paketin kayıtları yerel listeye eklenir (`MergeIntoCache`), liste yenilenir. "Şimdi değil" denen aynı paket açılışta yeniden sorulmaz (`AppSettings.DeclinedPackage`). |
 | G10.3 | Bağlantısız bilgisayarda açılış beklemesiz | Kısmen | `LoadWithFallback`: ortak klasörün sunucusu 1,5 sn'de yanıt vermezse doğrudan yerel listeye geçilir. Test: `Liste_UlasilamayanSunucuBeklenmez`. |
 
+### G11 — İlk dağıtım ve güvenli yayınlama (0.1)
+
+Ali Bedir, 18.12.2026 (önerilen 1. ve 2. maddeler kabul edildi).
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G11.1 | Ortak klasördeki Hangar.exe açılınca Hangar bu bilgisayara tek tıkla kurulur | Kısmen | `HangarSetup.HandleStart` (Program.Main, tek kopya denetiminden sonra): Hangar ağdan (UNC ya da ağ sürücüsü) çalışıyorsa — bu bilgisayarda aynı / daha yeni sürüm kuruluysa soru sorulmadan o açılır; yoksa "Hangar bu bilgisayara kurulsun mu?" (eskiyse "güncellensin mi?"). Kur: `%LOCALAPPDATA%\Programs\Hangar` (yönetici izni gerekmez), exe + .config + sürüm notları geçici klasör ve `.eski` ile değiştirilerek; masaüstü ve Başlat menüsü kısayolu; kurulan Hangar açılır. "Ortak klasörden devam et" de seçilebilir. Testler: `Kurulum_*`. |
+| G11.2 | Yeni sürüm ortak klasöre kopyalanırken yarım dosya alınmaz | Kısmen | `ShareSafety`: ağdaki klasörde son 2 dk içinde oluşturulan / değişen dosya varsa (oluşturma tarihi de: kopyalanan dosya kaynağın değişme tarihini taşır) "şu an kopyalanıyor": Yükle / Güncelle başlamaz ve nedeni söylenir, uygulama ve Hangar güncelleme bildirimleri 10 dk ertelenir. Kopyalama sırasında kaynak dosyanın boyu / tarihi değişirse kopya bırakılır (`ShareBusyException`). Yerel klasörler (paket, USB) denetlenmez. Önerilen yayınlama yolu kılavuzda. Testler: `Koruma_*` (gerçek ağ yolu `\\localhost\C$` ile). |
+| G11.3 | `apps.json`'ı yalnız ürün sahibi yönetir | Karşılandı (sunucu ayarı) | Kod değişikliği yok: Hangar listeyi yalnız okur. Ortak klasörlerde herkese okuma, yalnız yöneticiye değiştirme izni (kılavuz, "Ortak klasörün izinleri"). Kullanıcının kendi bilgisayarındaki kopyayı değiştirmesi yalnız onu etkiler ve ortak klasöre ulaşılınca silinir. İmzalı liste 1.0 sonrası öneri. |
+
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 17.12.2026 | İlk derleme (`ilk-surum`): G1–G10 |
+| 0.1 | 18.12.2026 | İlk derleme (`ilk-surum`): G1–G11 |
