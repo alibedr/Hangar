@@ -95,6 +95,9 @@ namespace Hangar
     {
         [DataMember(Name = "uygulamalar", Order = 1)]
         public List<AppEntryJson> Apps;
+        /// <summary>Kurulum dosyalarının klasörü (G12); yoksa aynı sunucudaki HangarKurulumlar.</summary>
+        [DataMember(Name = "kurulumKlasoru", Order = 2, EmitDefaultValue = false)]
+        public string SetupFolder;
     }
 
     [DataContract]
@@ -146,6 +149,8 @@ namespace Hangar
         public List<string> DeclinedUpdates = new List<string>();
         /// <summary>"Hangar arka planda çalışıyor" balonu bir kez gösterildi (G7.1).</summary>
         public bool TrayHintShown;
+        /// <summary>Kurulum dosyalarının alındığı klasör (G12); boşsa İndirilenler\Hangar.</summary>
+        public string SetupDownloadFolder;
         /// <summary>Son seçili sekme: 0 Uygulamalar, 1 Tarayıcı (G9).</summary>
         public int SelectedTab;
         /// <summary>"Şimdi değil" denen paket (G10.2): aynı paket için açılışta yeniden sorulmaz.</summary>

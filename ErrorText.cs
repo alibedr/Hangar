@@ -48,10 +48,13 @@ namespace Hangar
         /// <summary>Log dosyası bu boyutu geçince .1 olarak saklanır, yenisine başlanır (en fazla iki dosya).</summary>
         public const long MaxLogBytes = 5L * 1024 * 1024;
 
-        /// <summary>Exe'nin yanındaki logs klasörü.</summary>
+        /// <summary>
+        /// %LOCALAPPDATA%\Hangar\logs: her kullanıcının kendi bilgisayarında. (Eskiden exe'nin yanındaydı; Hangar ortak
+        /// klasörden çalışınca oraya yazılamıyor, yazılsa da herkesin kaydı karışıyordu.)
+        /// </summary>
         public static string LogFolder
         {
-            get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs"); }
+            get { return Path.Combine(LocalPaths.Root, "logs"); }
         }
 
         /// <summary>logs\hatalar.log dosyasının yolu.</summary>

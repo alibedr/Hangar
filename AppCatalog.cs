@@ -24,6 +24,8 @@ namespace Hangar
         public DateTime CacheTime;
         /// <summary>Ana listeye neden ulaşılamadığı (FromCache ise).</summary>
         public string RemoteError;
+        /// <summary>apps.json'daki "kurulumKlasoru" (göreli ise listenin klasörüne göre); yazılmamışsa null (G12).</summary>
+        public string SetupFolder;
     }
 
     /// <summary>
@@ -162,6 +164,13 @@ namespace Hangar
             {
                 result.Error = "Uygulama listesinde \"uygulamalar\" bölümü yok.";
                 return result;
+            }
+
+            if (!string.IsNullOrWhiteSpace(file.SetupFolder))
+            {
+                string sf = file.SetupFolder.Trim();
+                try { result.SetupFolder = Path.IsPathRooted(sf) ? sf : Path.GetFullPath(Path.Combine(baseFolder ?? "", sf)); }
+                catch { result.SetupFolder = sf; }
             }
 
             var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

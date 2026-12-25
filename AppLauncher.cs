@@ -404,7 +404,7 @@ namespace Hangar
     public enum AppFilterKind { All = 0, Installed = 1, Open = 2 }
 
     /// <summary>Ana ekranın sekmeleri (G9): masaüstü uygulamaları ve tarayıcıda açılan web uygulamaları.</summary>
-    public enum AppTab { Apps = 0, Browser = 1 }
+    public enum AppTab { Apps = 0, Browser = 1, Setups = 2 }
 
     /// <summary>Arama kutusu ve süzgece göre gösterilecek kartları seçer (arayüzden bağımsız, test edilir).</summary>
     public static class AppFilter

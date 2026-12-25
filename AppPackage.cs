@@ -148,27 +148,7 @@ namespace Hangar
                 if (progress != null) progress(p);
 
                 Directory.CreateDirectory(temp);
-                var buffer = new byte[1024 * 1024];
-                foreach (KeyValuePair<string, string> s in sources)
-                {
-                    cancel.ThrowIfCancellationRequested();
-                    string dst = Path.Combine(temp, s.Value);
-                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                    using (var src = new FileStream(s.Key, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                    using (var o = new FileStream(dst, FileMode.CreateNew, FileAccess.Write))
-                    {
-                        int n;
-                        while ((n = src.Read(buffer, 0, buffer.Length)) > 0)
-                        {
-                            cancel.ThrowIfCancellationRequested();
-                            o.Write(buffer, 0, n);
-                            p.DoneBytes += n;
-                            if (progress != null) progress(p);
-                        }
-                    }
-                    File.SetLastWriteTimeUtc(dst, File.GetLastWriteTimeUtc(s.Key));   // tarihe bakan güncelleme denetimi için
-                    p.DoneFiles++;
-                }
+                FileCopier.CopyAll(sources, temp, p, progress, cancel, false);
 
                 var file = new AppCatalogJson { Apps = apps.Select(a => ToJson(a, AppsFolder + "\\" + a.Id)).ToList() };
                 File.WriteAllText(Path.Combine(temp, FileName), Serialize(file), new UTF8Encoding(false));
@@ -332,6 +312,47 @@ namespace Hangar
             File.WriteAllText(tmp, Serialize(file), new UTF8Encoding(false));
             if (File.Exists(cachePath)) File.Delete(cachePath);
             File.Move(tmp, cachePath);
+        }
+    }
+
+    /// <summary>Dosya listesini bir klasöre kopyalar (paket ve kurulumlar ortak kullanır): ilerleme, iptal, tarih korunur.</summary>
+    internal static class FileCopier
+    {
+        /// <param name="sources">kaynak dosya → hedefe göre göreli yol</param>
+        /// <param name="verify">kopyalanırken kaynak değişirse (biri yazıyor) <see cref="ShareBusyException"/></param>
+        public static void CopyAll(IList<KeyValuePair<string, string>> sources, string destRoot, InstallProgress p,
+                                   Action<InstallProgress> progress, CancellationToken cancel, bool verify)
+        {
+            var buffer = new byte[1024 * 1024];
+            foreach (KeyValuePair<string, string> s in sources)
+            {
+                cancel.ThrowIfCancellationRequested();
+                string dst = Path.Combine(destRoot, s.Value);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                var before = new FileInfo(s.Key);
+                long len = before.Length;
+                DateTime time = before.LastWriteTimeUtc;
+                using (var src = new FileStream(s.Key, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var o = new FileStream(dst, FileMode.CreateNew, FileAccess.Write))
+                {
+                    int n;
+                    while ((n = src.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        o.Write(buffer, 0, n);
+                        p.DoneBytes += n;
+                        if (progress != null) progress(p);
+                    }
+                }
+                if (verify)
+                {
+                    var after = new FileInfo(s.Key);
+                    if (after.Length != len || after.LastWriteTimeUtc != time || new FileInfo(dst).Length != len)
+                        throw new ShareBusyException(s.Value);
+                }
+                File.SetLastWriteTimeUtc(dst, time);   // tarihe bakan güncelleme denetimi için
+                p.DoneFiles++;
+            }
         }
     }
 

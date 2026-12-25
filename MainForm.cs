@@ -36,7 +36,7 @@ namespace Hangar
         private readonly Panel _main = new Panel();
         private readonly Panel _titleArea = new Panel();
         /// <summary>Ana ekran sekmeleri (G9): masaüstü uygulamaları / tarayıcıda açılanlar.</summary>
-        private readonly TabStrip _tabs = new TabStrip("Uygulamalar", "Tarayıcı");
+        private readonly TabStrip _tabs = new TabStrip("Uygulamalar", "Tarayıcı", "Kurulumlar");
         private readonly Label _subtitle = new Label();
         private readonly SegmentFilter _filter = new SegmentFilter("Tümü", "Yüklü", "Açık");
         private readonly Label _banner = new Label();
@@ -78,6 +78,17 @@ namespace Hangar
         private List<AppUpdateInfo> _pendingNotice;
         private DateTime _lastAppCheckUtc = DateTime.MinValue;
         private bool _checkingApps;
+        /// <summary>Kurulumlar sekmesi (G12): kartlar, kategori başlıkları, klasör, süren almalar.</summary>
+        private readonly List<SetupCard> _setupCards = new List<SetupCard>();
+        private readonly List<Label> _setupHeaders = new List<Label>();
+        private readonly Dictionary<string, CancellationTokenSource> _setupCopies = new Dictionary<string, CancellationTokenSource>();
+        private readonly ContextMenuStrip _setupMenu = new ContextMenuStrip();
+        private SetupCard _setupMenuCard;
+        private string _setupRoot;
+        private string _setupError;
+        private bool _setupScanning;
+        private volatile int _setupGeneration;
+
         /// <summary>Taşınabilir paket (G10): sorulmayı bekleyen paket ve elle mi seçildiği.</summary>
         private string _pendingPackage;
         private bool _pendingPackageManual;
@@ -196,6 +207,11 @@ namespace Hangar
             };
             _daily.Tick += (s, e) => { if (DateTime.UtcNow - _lastAppCheckUtc >= UpdateWatcher.Interval) LoadCatalog(true); };
             BuildTray();
+            BuildSetupMenu();
+            _cards.Resize += (s, e) =>
+            {
+                foreach (Label h in _setupHeaders) h.Width = Math.Max(200, _cards.ClientSize.Width - 40);
+            };
 
             Theme.Changed += OnThemeChanged;
             ApplyTheme();
@@ -282,7 +298,7 @@ namespace Hangar
         /// <summary>Hangar'ı tamamen kapatır (yükleme sürüyorsa sorar; vazgeçilirse açık kalır).</summary>
         private void ExitHangar()
         {
-            if (!Visible && _installs.Count > 0) ShowFromTray();
+            if (!Visible && (_installs.Count > 0 || _setupCopies.Count > 0)) ShowFromTray();
             _exiting = true;
             Close();
             if (!IsDisposed && Visible) _exiting = false;   // kullanıcı vazgeçti
@@ -304,6 +320,253 @@ namespace Hangar
             if (_updates != null) await _updates.CheckAsync(false, true);
             if (IsDisposed || AppUpdater.RestartAfterExit) return;
             CheckAppUpdates(true);
+        }
+
+        // ---------- Kurulumlar (G12) ----------
+
+        private void BuildSetupMenu()
+        {
+            _setupMenu.Renderer = new ThemedMenuRenderer();
+            var take = new ToolStripMenuItem("Bilgisayara al", null, (s, e) => { if (_setupMenuCard != null) DownloadSetup(_setupMenuCard); });
+            var start = new ToolStripMenuItem("Kurulumu başlat", null, (s, e) => { if (_setupMenuCard != null) StartSetup(_setupMenuCard); });
+            var local = new ToolStripMenuItem("Bilgisayardaki yerini aç", null, (s, e) => { if (_setupMenuCard != null) OpenInExplorer(SetupStore.LocalPath(_setupMenuCard.Item, SetupStore.RootFor(_settings))); });
+            var source = new ToolStripMenuItem("Ortak klasördeki yerini aç", null, (s, e) => { if (_setupMenuCard != null) OpenInExplorer(_setupMenuCard.Item.SourcePath); });
+            var copy = new ToolStripMenuItem("Ortak klasördeki yolu kopyala", null, (s, e) =>
+            {
+                if (_setupMenuCard == null) return;
+                try { Clipboard.SetText(_setupMenuCard.Item.SourcePath); _toast.ShowMessage("Yol kopyalandı", false); } catch { }
+            });
+            var sep = new ToolStripSeparator();
+            var delete = new ToolStripMenuItem("Bilgisayardaki kopyayı sil", null, (s, e) => { if (_setupMenuCard != null) DeleteSetup(_setupMenuCard); });
+            _setupMenu.Items.AddRange(new ToolStripItem[] { take, start, local, source, copy, sep, delete });
+            _setupMenu.Opening += (s, e) =>
+            {
+                _setupMenuCard = _setupMenu.SourceControl as SetupCard;
+                if (_setupMenuCard == null) { e.Cancel = true; return; }
+                bool have = _setupMenuCard.Downloaded, busy = _setupMenuCard.Busy;
+                take.Text = have ? "Yeniden al" : "Bilgisayara al";
+                take.Enabled = !busy;
+                start.Visible = have;
+                start.Enabled = !busy;
+                local.Visible = have;
+                sep.Visible = delete.Visible = have;
+                delete.Enabled = !busy;
+            };
+        }
+
+        private static void OpenInExplorer(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) Process.Start("explorer.exe", "/select,\"" + path + "\"");
+                else Process.Start("explorer.exe", "\"" + path + "\"");
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("klasör açılamadı: " + path, ex); }
+        }
+
+        /// <summary>
+        /// Kurulumlar klasörünü arka planda tarar ve kartları kurar (liste her okunduğunda). Kurulum alınırken kartlar
+        /// yenilenmez (ilerleme kaybolmasın). Sonra boyutlar ve exe / msi simgeleri arka planda doldurulur.
+        /// </summary>
+        private async void ScanSetupsAsync()
+        {
+            if (_setupScanning || _setupCopies.Count > 0) return;
+            _setupScanning = true;
+            int gen = ++_setupGeneration;
+            string root = SetupCatalog.FolderFor(_catalog.SetupFolder, _settings.CatalogPath);
+            List<SetupItem> items = null;
+            string error = null;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    if (root == null) { error = "Kurulumlar klasörü ayarlanmamış (apps.json'da \"kurulumKlasoru\")."; return; }
+                    string host = AppUpdater.UncHost(root);
+                    if (host != null && !AppUpdateCheck.Reachable(host)) { error = "Kurulumlar klasörüne ulaşılamadı (" + root + ")."; return; }
+                    try
+                    {
+                        if (!Directory.Exists(root)) { error = "Kurulumlar klasörü yok ya da açılamıyor (" + root + ")."; return; }
+                        items = SetupCatalog.Scan(root);
+                    }
+                    catch (Exception ex)
+                    {
+                        ErrorText.LogTechnical("kurulumlar okunamadı: " + root, ex);
+                        error = "Kurulumlar okunamadı (" + root + "); ayrıntı hatalar.log'da.";
+                    }
+                });
+            }
+            finally { _setupScanning = false; }
+            if (IsDisposed || gen != _setupGeneration) return;
+            _setupRoot = root;
+            _setupError = error;
+            RebuildSetupCards(items ?? new List<SetupItem>());
+            if (items != null && items.Count > 0) LoadSetupMetaAsync(gen);
+        }
+
+        private void RebuildSetupCards(List<SetupItem> items)
+        {
+            string localRoot = SetupStore.RootFor(_settings);
+            _cards.SuspendLayout();
+            foreach (SetupCard c in _setupCards) { _cards.Controls.Remove(c); c.Dispose(); }
+            foreach (Label h in _setupHeaders) { _cards.Controls.Remove(h); h.Dispose(); }
+            _setupCards.Clear();
+            _setupHeaders.Clear();
+            string category = null;
+            foreach (SetupItem item in items)
+            {
+                if (item.Category != category)
+                {
+                    category = item.Category;
+                    var h = new Label
+                    {
+                        Text = category, Font = Theme.CardTitle, ForeColor = Theme.Muted, AutoSize = false, Height = 34,
+                        TextAlign = ContentAlignment.BottomLeft, Margin = new Padding(2, 4, 0, 8), UseMnemonic = false, Tag = category,
+                        Width = Math.Max(200, _cards.ClientSize.Width - 40),
+                    };
+                    _setupHeaders.Add(h);
+                    _cards.Controls.Add(h);
+                    _cards.SetFlowBreak(h, true);
+                }
+                var card = new SetupCard(item) { ContextMenuStrip = _setupMenu };
+                card.Downloaded = SetupStore.IsDownloaded(item, localRoot);
+                card.ActionRequested += (s, e) => OnSetupAction((SetupCard)s);
+                _setupCards.Add(card);
+                _cards.Controls.Add(card);
+            }
+            ReorderSetupControls();
+            _cards.ResumeLayout(true);
+            UpdateTabTexts();
+            UpdateStatusText();
+            ApplyFilter();
+        }
+
+        /// <summary>Kurulum kartları ve başlıkları uygulama kartlarından sonra, kendi sıralarında durur.</summary>
+        private void ReorderSetupControls()
+        {
+            int i = _cards.Controls.Count - (_setupCards.Count + _setupHeaders.Count);
+            int k = 0;
+            string category = null;
+            foreach (SetupCard c in _setupCards)
+            {
+                if (c.Item.Category != category)
+                {
+                    category = c.Item.Category;
+                    Label h = _setupHeaders.FirstOrDefault(x => (string)x.Tag == category);
+                    if (h != null) _cards.Controls.SetChildIndex(h, i + k++);
+                }
+                _cards.Controls.SetChildIndex(c, i + k++);
+            }
+        }
+
+        /// <summary>Boyutlar (ağdan, kurulum klasörlerinin tamamı) ve tek dosyalı exe / msi kurulumların simgeleri.</summary>
+        private void LoadSetupMetaAsync(int gen)
+        {
+            List<SetupCard> cards = _setupCards.ToList();
+            Task.Run(() =>
+            {
+                foreach (SetupCard card in cards)
+                {
+                    if (gen != _setupGeneration) return;
+                    SetupItem item = card.Item;
+                    item.Size = SetupStore.SourceSize(item);
+                    Image icon = null;
+                    string ext = Path.GetExtension(item.SourcePath).ToLowerInvariant();
+                    if (!item.IsFolder && ext == ".exe") icon = AppIcons.FromExe(item.SourcePath, 48);
+                    try
+                    {
+                        BeginInvoke((Action)(() =>
+                        {
+                            if (card.IsDisposed) { if (icon != null) icon.Dispose(); return; }
+                            card.SizeKnown();
+                            if (icon != null) card.Icon = icon;
+                        }));
+                    }
+                    catch (InvalidOperationException) { return; }   // pencere kapandı
+                }
+            });
+        }
+
+        private void ApplySetupFilter()
+        {
+            foreach (AppCard c in _cardById.Values) c.Visible = false;
+            string q = TextFold.Fold(_search.Box.Text.Trim());
+            var visibleCategories = new HashSet<string>();
+            _cards.SuspendLayout();
+            foreach (SetupCard c in _setupCards)
+            {
+                SetupItem it = c.Item;
+                bool show = q.Length == 0 || TextFold.Fold(it.Name).Contains(q) || TextFold.Fold(it.Category).Contains(q) ||
+                            (it.Description != null && TextFold.Fold(it.Description).Contains(q));
+                c.Visible = show;
+                if (show) visibleCategories.Add(it.Category);
+            }
+            foreach (Label h in _setupHeaders)
+            {
+                h.Visible = visibleCategories.Contains((string)h.Tag);
+                h.Width = Math.Max(200, _cards.ClientSize.Width - 40);
+            }
+            if (_setupError != null) _empty.Text = _setupError;
+            else if (_setupCards.Count == 0)
+                _empty.Text = _setupScanning ? "Kurulumlar okunuyor…" : "Kurulumlar klasöründe kurulum yok (" + (_setupRoot ?? "?") + "). Kategori klasörlerinin içine kurulum klasörleri ya da dosyaları konur.";
+            else _empty.Text = "Aramaya uyan kurulum yok.";
+            _empty.Visible = visibleCategories.Count == 0;
+            _cards.ResumeLayout(true);
+        }
+
+        private void OnSetupAction(SetupCard card)
+        {
+            CancellationTokenSource cts;
+            if (_setupCopies.TryGetValue(card.Item.Id, out cts)) { cts.Cancel(); return; }
+            if (card.Downloaded) StartSetup(card);
+            else DownloadSetup(card);
+        }
+
+        private async void DownloadSetup(SetupCard card)
+        {
+            SetupItem item = card.Item;
+            if (_setupCopies.ContainsKey(item.Id)) return;
+            string root = SetupStore.RootFor(_settings);
+            var cts = new CancellationTokenSource();
+            _setupCopies[item.Id] = cts;
+            card.Busy = true;
+            int last = -1;
+            var progress = new Progress<int>(p => { if (!card.IsDisposed) card.Percent = p; });
+            InstallResult r;
+            try
+            {
+                r = await Task.Run(() => SetupStore.Download(item, root, p =>
+                {
+                    if (p.Percent == last) return;
+                    last = p.Percent;
+                    ((IProgress<int>)progress).Report(p.Percent);
+                }, cts.Token));
+            }
+            finally
+            {
+                _setupCopies.Remove(item.Id);
+                cts.Dispose();
+            }
+            if (IsDisposed || card.IsDisposed) return;
+            card.Busy = false;
+            card.Downloaded = SetupStore.IsDownloaded(item, root);
+            _toast.ShowMessage(r.Message + (r.Ok ? " · " + SetupStore.LocalPath(item, root) : ""), !r.Ok && !r.Cancelled);
+        }
+
+        private void StartSetup(SetupCard card)
+        {
+            InstallResult r = SetupStore.Start(card.Item, SetupStore.RootFor(_settings));
+            _toast.ShowMessage(r.Message, !r.Ok && !r.Cancelled);
+        }
+
+        private void DeleteSetup(SetupCard card)
+        {
+            string path = SetupStore.LocalPath(card.Item, SetupStore.RootFor(_settings));
+            if (!ThemedDialog.Confirm(this, card.Item.Name + " bilgisayardan silinsin mi?",
+                "Bilgisayarınıza alınan kopya silinir: " + path + Environment.NewLine + Environment.NewLine +
+                "Kurduğunuz program etkilenmez; ortak klasördeki kurulum da yerinde durur.", "Sil", "Vazgeç", true)) return;
+            InstallResult r = SetupStore.Delete(card.Item, SetupStore.RootFor(_settings));
+            card.Downloaded = SetupStore.IsDownloaded(card.Item, SetupStore.RootFor(_settings));
+            _toast.ShowMessage(r.Message, !r.Ok);
         }
 
         // ---------- Taşınabilir paket (G10) ----------
@@ -602,11 +865,12 @@ namespace Hangar
                 HideToTray();
                 return;
             }
-            if (_installs.Count > 0)
+            if (_installs.Count > 0 || _setupCopies.Count > 0)
             {
-                if (!ThemedDialog.Confirm(this, "Yükleme sürüyor", "Yükleme iptal edilip Hangar kapatılsın mı?", "İptal et ve kapat", "Vazgeç", true))
+                if (!ThemedDialog.Confirm(this, "Kopyalama sürüyor", "Süren yükleme / kurulum alma iptal edilip Hangar kapatılsın mı?", "İptal et ve kapat", "Vazgeç", true))
                 { e.Cancel = true; return; }
                 foreach (CancellationTokenSource c in _installs.Values) c.Cancel();
+                foreach (CancellationTokenSource c in _setupCopies.Values) c.Cancel();
             }
             _poll.Stop();
             _daily.Stop();
@@ -639,7 +903,9 @@ namespace Hangar
             if (keyData == Keys.F5) { LoadCatalog(false); return true; }
             if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab))
             {
-                _tabs.SelectedIndex = _tabs.SelectedIndex == 0 ? 1 : 0;
+                int n = 3;
+                bool back = (keyData & Keys.Shift) == Keys.Shift;
+                _tabs.SelectedIndex = (_tabs.SelectedIndex + (back ? n - 1 : 1)) % n;
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
@@ -700,6 +966,7 @@ namespace Hangar
                 UpdateBanner();
                 RefreshState();
                 CheckAppUpdates(false);
+                ScanSetupsAsync();
                 if (!quiet)
                 {
                     if (r.Error != null) _toast.ShowMessage("Uygulama listesi okunamadı", true);
@@ -726,7 +993,8 @@ namespace Hangar
                 : "Liste: " + (_catalog.Path ?? _settings.CatalogPath);
             int web = _apps.Count(x => x.Kind == AppKind.Web);
             _status.InfoText = (_apps.Count - web) + " uygulama" + (managed > 0 ? " · " + installed + " yüklü" : "") +
-                               (web > 0 ? " · " + web + " web" : "") + " · " + source;
+                               (web > 0 ? " · " + web + " web" : "") + (_setupCards.Count > 0 ? " · " + _setupCards.Count + " kurulum" : "") +
+                               " · " + source;
             _status.Invalidate();
         }
 
@@ -748,6 +1016,9 @@ namespace Hangar
                 _cards.Controls.Add(card);
             }
             _cards.Controls.Add(_empty);
+            foreach (Label h in _setupHeaders) _cards.Controls.Add(h);   // kurulum kartları yerinde kalır (G12)
+            foreach (SetupCard c in _setupCards) _cards.Controls.Add(c);
+            ReorderSetupControls();
             _cards.ResumeLayout(true);
             ApplyUpdatesToCards();
             UpdateTabTexts();
@@ -891,21 +1162,26 @@ namespace Hangar
 
         private AppTab CurrentTab { get { return (AppTab)_tabs.SelectedIndex; } }
 
-        /// <summary>Sekmeye göre alt başlık ve süzgeç (Tarayıcı'da Tümü / Yüklü / Açık yok).</summary>
+        /// <summary>Sekmeye göre alt başlık ve süzgeç (Tarayıcı ve Kurulumlar'da Tümü / Yüklü / Açık yok).</summary>
         private void UpdateTabTexts()
         {
-            bool browser = CurrentTab == AppTab.Browser;
-            _subtitle.Text = browser
-                ? "Karta tıklayınca adres varsayılan tarayıcınızda açılır."
-                : "Bu bilgisayarda olmayan uygulamayı Yükle ile alın; kapalı olanı açın, açık olanı öne getirin.";
-            _filter.Visible = !browser;
+            AppTab tab = CurrentTab;
+            if (tab == AppTab.Browser) _subtitle.Text = "Karta tıklayınca adres varsayılan tarayıcınızda açılır.";
+            else if (tab == AppTab.Setups)
+                _subtitle.Text = "Kurulum dosyalarını bilgisayarınıza alıp kurun. Alınanlar: " + SetupStore.RootFor(_settings);
+            else _subtitle.Text = "Bu bilgisayarda olmayan uygulamayı Yükle ile alın; kapalı olanı açın, açık olanı öne getirin.";
+            _filter.Visible = tab == AppTab.Apps;
             _tabs.SetCount(0, _apps.Count(a => AppFilter.TabOf(a) == AppTab.Apps));
             _tabs.SetCount(1, _apps.Count(a => AppFilter.TabOf(a) == AppTab.Browser));
+            _tabs.SetCount(2, _setupCards.Count);
         }
 
         private void ApplyFilter()
         {
             AppTab tab = CurrentTab;
+            if (tab == AppTab.Setups) { ApplySetupFilter(); return; }
+            foreach (SetupCard c in _setupCards) c.Visible = false;
+            foreach (Label h in _setupHeaders) h.Visible = false;
             string q = _search.Box.Text;
             IList<AppState> visible = AppFilter.Apply(_states, q, (AppFilterKind)_filter.SelectedIndex, tab);
             var ids = new HashSet<string>(visible.Select(s => s.App.Id));
@@ -1200,6 +1476,7 @@ namespace Hangar
             _cards.BackColor = Theme.Bg;
             _side.BackColor = Theme.Bg;
             _tabs.Invalidate();
+            foreach (Label h in _setupHeaders) h.ForeColor = Theme.Muted;
             _subtitle.ForeColor = Theme.Muted;
             _empty.ForeColor = Theme.Muted;
             _header.BackColor = Theme.Panel;

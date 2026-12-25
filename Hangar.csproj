@@ -61,6 +61,8 @@
     <Compile Include="AppPackage.cs" />
     <Compile Include="HangarSetup.cs" />
     <Compile Include="ShareSafety.cs" />
+    <Compile Include="Setups.cs" />
+    <Compile Include="SetupCard.cs" />
     <Compile Include="WhatsNew.cs" />
     <Compile Include="RunningPanel.cs" />
     <Compile Include="ThemedDialog.cs">

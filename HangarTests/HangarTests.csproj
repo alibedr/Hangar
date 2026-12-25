@@ -49,6 +49,7 @@
     <Compile Include="AppUpdateTests.cs" />
     <Compile Include="PackageTests.cs" />
     <Compile Include="SetupTests.cs" />
+    <Compile Include="SetupCatalogTests.cs" />
     <Compile Include="ReleaseNotesTests.cs" />
   </ItemGroup>
   <ItemGroup>
