@@ -1,6 +1,6 @@
-# Hangar 0.1 — Sürüm notları
+# Hangar 1.0 — Sürüm notları
 
-**Yayın tarihi:** —
+**Yayın tarihi:** 25.12.2026
 
 Bu klasörde Hangar'ın yalnız **güncel sürümünün** notları bulunur.
 
