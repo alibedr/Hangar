@@ -43,4 +43,5 @@ kayıtlar `Hangar.exe`'nin yanındaki `logs` klasöründe tutulur.
 - Seçilen uygulamalar boyutları görülerek taşınabilir pakete aktarılabilir; bağlantısız bilgisayarda paketten tek tıkla yüklenir.
 - Ortak klasördeki Hangar açılınca Hangar bu bilgisayara tek tıkla kurulur, kısayolları konur.
 - Yeni sürüm ortak klasöre kopyalanırken yarım dosyalar alınmaz; güncelleme birkaç dakika sonra sunulur.
+- Kurulumlar sekmesinde VxWorks, Visual Studio gibi programların kurulum dosyaları bilgisayara alınıp kurulabilir.
 - Kapatınca bildirim alanına inen Qt uygulamaları, simgelerine tıklanmış gibi öne getirilir.

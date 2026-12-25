@@ -22,6 +22,8 @@ application source files sit in the repository root (single namespace `Hangar`),
 | `AppPackage.cs` | Portable package (G10): `AppPackage` (export, read, offers, merge into local list), `PackageExportDialog`, `PackageImportDialog` |
 | `HangarSetup.cs` | Install Hangar from the share to `%LOCALAPPDATA%\Programs\Hangar` (G11.1) |
 | `ShareSafety.cs` | "Being published" check for share folders (G11.2) |
+| `Setups.cs` | Setups tab (G12): `SetupItem`, `SetupCatalog` (scan, order, launcher), `SetupStore` (download, start, delete) |
+| `SetupCard.cs` | Card of one setup |
 | `WhatsNew.cs` | `ReleaseNotes` (parse embedded `release/SurumNotlari.md`), `WhatsNewDialog` |
 | `RunningPanel.cs` | "Açık uygulamalar" panel |
 | `MainForm.cs` | Main window |

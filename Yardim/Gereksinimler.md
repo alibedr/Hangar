@@ -149,8 +149,18 @@ Ali Bedir, 18.12.2026 (önerilen 1. ve 2. maddeler kabul edildi).
 | G11.2 | Yeni sürüm ortak klasöre kopyalanırken yarım dosya alınmaz | Kısmen | `ShareSafety`: ağdaki klasörde son 2 dk içinde oluşturulan / değişen dosya varsa (oluşturma tarihi de: kopyalanan dosya kaynağın değişme tarihini taşır) "şu an kopyalanıyor": Yükle / Güncelle başlamaz ve nedeni söylenir, uygulama ve Hangar güncelleme bildirimleri 10 dk ertelenir. Kopyalama sırasında kaynak dosyanın boyu / tarihi değişirse kopya bırakılır (`ShareBusyException`). Yerel klasörler (paket, USB) denetlenmez. Önerilen yayınlama yolu kılavuzda. Testler: `Koruma_*` (gerçek ağ yolu `\\localhost\C$` ile). |
 | G11.3 | `apps.json`'ı yalnız ürün sahibi yönetir | Karşılandı (sunucu ayarı) | Kod değişikliği yok: Hangar listeyi yalnız okur. Ortak klasörlerde herkese okuma, yalnız yöneticiye değiştirme izni (kılavuz, "Ortak klasörün izinleri"). Kullanıcının kendi bilgisayarındaki kopyayı değiştirmesi yalnız onu etkiler ve ortak klasöre ulaşılınca silinir. İmzalı liste 1.0 sonrası öneri. |
 
+### G12 — Kurulumlar sekmesi (0.1)
+
+Ali Bedir, 25.12.2026: "WindRiver VxWorks versiyonlarının setuplarını… Visual Studio, Notepad++ gibi şeylerin setuplarının
+yer aldığı bir sayfa… Listeyi klasörden okumak çok mantıklı… hepsini destekleyecek şekilde."
+
+| No | Gereksinim | Durum | Nasıl karşılandı |
+|---|---|---|---|
+| G12.1 | Üçüncü sekme "Kurulumlar"; liste ortak klasörden okunur, JSON yazılmaz | Kısmen | `SetupCatalog.Scan`: `HangarKurulumlar\<Kategori>\<Kurulum klasörü ya da dosyası>`; kökteki dosyalar "Diğer". Nokta / alt çizgiyle başlayan, `.yeni` / `.eski` / `.tmp` ile biten adlar atlanır. İsteğe bağlı `aciklama.txt` (klasörde) ya da `<ad>.aciklama.txt` (dosyanın yanında). Kategoriler A→Z başlıklarla, kurulumlar ada göre ve sayılar büyükten küçüğe (en yeni sürüm üstte). Boyut ve exe simgesi arka planda. Klasörün yeri apps.json'da `"kurulumKlasoru"`, yoksa aynı sunucudaki `HangarKurulumlar` (`FolderFor`). Liste her okunduğunda (açılış, F5, günlük) yeniden taranır. Testler: `Klasor_*`, `Tarama_*`, `Siralama_*`. |
+| G12.2 | Kullanıcı kurulumu bilgisayarına alıp kurar; her biçim (exe, msi, iso, zip, klasör) | Kısmen | Kart düğmesi "Bilgisayara al" → `SetupStore.Download`: `İndirilenler\Hangar\<Kategori>\<Ad>` (ayar `SetupDownloadFolder`), geçici adla kopyalanıp bitince adı verilir; ilerleme, İptal, boş alan denetimi, ortak klasörde yeni kopyalanan (2 dk) kurulum alınmaz. Sonra "Kurulumu başlat" (`Launcher`: tek dosyada kendisi; klasörde setup.exe / install.exe / tek msi / tek exe / tek iso; bulunamazsa klasör açılır; Windows uzantıya göre açar: iso bağlanır, zip açılır). Sağ tık: Yeniden al, Kurulumu başlat, bilgisayardaki / ortak klasördeki yerini aç, yolu kopyala, bilgisayardaki kopyayı sil. Hangar kurulumu kendisi yapmaz; yönetici izni ve lisans kurulumun işidir. Testler: `Alma_*`, `Baslatilacak_Dosya`. |
+
 ## Sürüm notları
 
 | Sürüm | Tarih | İçerik |
 |---|---|---|
-| 0.1 | 18.12.2026 | İlk derleme (`ilk-surum`): G1–G11 |
+| 0.1 | 25.12.2026 | İlk derleme (`ilk-surum`): G1–G12 |

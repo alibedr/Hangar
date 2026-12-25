@@ -111,6 +111,15 @@ means "being copied". `AppInstaller.Install` refuses (`InstallResult.Busy`) and 
 write time changes during the copy; `AppUpdateCheck.CheckAll` and `AppUpdater.SearchAsync` postpone the offer and the
 next check runs 10 min later.
 
+## Setups tab (G12)
+
+`SetupCatalog.Scan` reads `<root>\<category>\<item>` (folder or single file) where root is `kurulumKlasoru` from
+apps.json or `\\<list host>\HangarKurulumlar`. `MainForm.ScanSetupsAsync` runs after every list load (skipped while a
+copy runs), builds `SetupCard`s with category header labels inside the same `FlowLayoutPanel` (shown only on the
+Kurulumlar tab), then fills sizes and exe icons in the background. `SetupStore.Download` copies through a temp name
+with `FileCopier` (shared with the package export) into `Downloads\Hangar\<category>\<item>`; `Start` picks the file
+with `SetupCatalog.Launcher` and lets the shell open it.
+
 ## Portable package (G10)
 
 `AppPackage.Export` writes `Hangar-paketi\` (Hangar.exe, `hangar-paket.json` in `apps.json` format with relative
@@ -160,5 +169,5 @@ Same design as Vision's `AppUpdate.cs` (copied and adapted, never shared):
 | Installed applications | `%LOCALAPPDATA%\Hangar\Uygulamalar\<kimlik>\` | `AppInstaller` |
 | Previous version of an updated app | `%LOCALAPPDATA%\Hangar\Yedekler\<kimlik>\` | `AppInstaller` (one per app) |
 | Theme, window position, main list path, update folder, last seen version, declined app updates, tray hint shown | `%APPDATA%\Hangar\ayarlar.xml` | `SettingsStore` (`XmlSerializer`, `.tmp` then move) |
-| Technical errors | `<exe>\logs\hatalar.log` (+ `.1`, 5 MB) | `ErrorText` |
-| Actions (opened, brought to front, closed, failed) | `<exe>\logs\islemler.log` (+ `.1`) | `ActivityLog` |
+| Technical errors | `%LOCALAPPDATA%\Hangar\logs\hatalar.log` (+ `.1`, 5 MB) | `ErrorText` |
+| Actions (opened, brought to front, closed, failed) | `%LOCALAPPDATA%\Hangar\logs\islemler.log` (+ `.1`) | `ActivityLog` |

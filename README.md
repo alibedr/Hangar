@@ -123,7 +123,7 @@ Hazır paket (`Hangar.zip`) düzeni: `Hangar\Hangar.exe` ve başvuru için `Hang
 | `YAPILACAKLAR.md` | İstekler ve sonraki işler |
 
 Çalışma sırasında: ayarlar `%APPDATA%\Hangar\ayarlar.xml`; ana listenin kopyası ve yüklenen uygulamalar
-`%LOCALAPPDATA%\Hangar\`; kayıtlar `Hangar.exe`'nin yanındaki `logs\hatalar.log` ve `logs\islemler.log`.
+`%LOCALAPPDATA%\Hangar\`; kayıtlar `%LOCALAPPDATA%\Hangar\logs\` altında (`hatalar.log`, `islemler.log`).
 
 ## Sürümler
 

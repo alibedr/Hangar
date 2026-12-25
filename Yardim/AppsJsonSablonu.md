@@ -103,6 +103,16 @@ olmayan kayıtları silin.
 | `simge` | İsteğe bağlı | İsteğe bağlı | Kart simgesi (.ico / .png). Masaüstünde verilmezse exe'nin simgesi kullanılır; web'de baş harfler. |
 | `roller` | İsteğe bağlı | İsteğe bağlı | Şimdilik yalnız kaydedilir; ileride yetkiye göre görünürlük için. |
 
+Listenin en üstüne isteğe bağlı bir satır daha yazılabilir: **`"kurulumKlasoru"`** — Kurulumlar sekmesinin okuduğu klasör.
+Yazılmazsa aynı sunucudaki `HangarKurulumlar` paylaşımı kullanılır:
+
+```json
+{
+  "kurulumKlasoru": "\\\\18.210.6.81\\HangarKurulumlar",
+  "uygulamalar": [ ... ]
+}
+```
+
 ## Dikkat edilecekler
 
 - **Ters bölü iki kez yazılır:** JSON'da `\` tek başına yazılamaz. `\\18.210.6.81\HangarUygulamalari\Vision` yolu

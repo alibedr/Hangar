@@ -109,7 +109,7 @@ Ana ekranın üstünde iki sekme vardır (yanlarındaki sayı kaç kayıt olduğ
 - **Tarayıcı:** web uygulamaları. Karta tıklayınca adres varsayılan tarayıcınızda açılır; yüklemek gerekmez. Sağ tık →
   **Adresi kopyala**.
 
-**Ctrl+Tab** sekmeler arasında geçer. Arama yalnız açık sekmede arar; aradığınız öbür sekmedeyse Hangar bunu söyler.
+**Ctrl+Tab** sekmeler arasında geçer (Uygulamalar, Tarayıcı, Kurulumlar). Arama yalnız açık sekmede arar; aradığınız öbür sekmedeyse Hangar bunu söyler.
 Hangar en son hangi sekmede kaldıysanız onunla açılır. Listeye web uygulaması eklemek için:
 `Yardim/AppsJsonSablonu.md`.
 
@@ -126,6 +126,22 @@ Ortak klasöre bağlantısı olmayan bir bilgisayarda aynı uygulamaları kullan
 
 Sonra yeni bir paket getirdiğinizde yalnız yeni ya da daha yeni sürümlü uygulamalar sorulur; güncellenenlerin eski
 sürümü yedeklenir. Paketteki uygulamalar bu bilgisayarda kullandığınız (yüklü) sürümlerdir.
+
+## Kurulumlar sekmesi
+
+VxWorks, Visual Studio, Notepad++ gibi programların kurulum dosyaları buradadır. Kurulumlar kategorilere ayrılmıştır,
+aynı programın sürümleri en yenisi üstte durur.
+
+- **Bilgisayara al:** kurulum İndirilenler\Hangar klasörüne kopyalanır (ilerleme görünür, İptal edilebilir).
+- **Kurulumu başlat:** alınan kurulum açılır (setup.exe, msi, iso…). Kurulumu her zamanki gibi siz yaparsınız; yönetici
+  izni ya da lisans gerekiyorsa kurulum sorar.
+- Sağ tık: bilgisayardaki ya da ortak klasördeki yerini açma, yolu kopyalama, bilgisayardaki kopyayı silme.
+
+**Yöneticiler için — kurulum eklemek:** `\\18.210.6.81\HangarKurulumlar` altında bir kategori klasörü (ör.
+`WindRiver VxWorks`), onun içine her kurulum için bir klasör (ör. `VxWorks 7.0`, içinde setup dosyaları) ya da doğrudan
+tek bir kurulum dosyası koyun. Kartta açıklama görünsün isterseniz klasörün içine `aciklama.txt` (tek dosyada
+`<dosya adı>.aciklama.txt`) yazın. Kopyalama sürerken geçici bir ad kullanın (ör. `VxWorks 7.1.yeni`); `.yeni`, `.eski`,
+`.tmp` ile biten ya da nokta / alt çizgiyle başlayan adlar listede görünmez. Silmek için klasörü silmeniz yeter.
 
 ## Hangar'ı kapatmak
 
@@ -174,7 +190,7 @@ açılan Hangar güncellenmez. Klasöre yazma izniniz olmalı (Program Files olm
 
 ## Kayıtlar
 
-`Hangar.exe`'nin yanındaki `logs` klasöründe:
+`%LOCALAPPDATA%\Hangar\logs` klasöründe (Menü → Kayıt klasörünü aç):
 
 - `islemler.log` — hangi uygulama ne zaman açıldı, öne getirildi, kapatıldı ya da neden açılamadı.
 - `hatalar.log` — teknik hata ayrıntıları (sorun bildirirken bu dosyayı gönderin).
