@@ -277,6 +277,7 @@ namespace Hangar
                     Dock = DockStyle.Fill, BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Body,
                     Text = notes.Raw.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
                 };
+                Theme.ApplyScrollBars(text);
                 var pad = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(24, 16, 12, 12) };
                 pad.Controls.Add(text);
                 Controls.Add(pad);
@@ -286,6 +287,7 @@ namespace Hangar
                 return;
             }
             var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg, Padding = new Padding(24, 8, 24, 16) };
+            Theme.ApplyScrollBars(body);
             var view = new NotesView(notes) { Location = new Point(24, 8) };
             body.Controls.Add(view);
             body.Resize += (s, e) => view.FitWidth(body.ClientSize.Width - 48);

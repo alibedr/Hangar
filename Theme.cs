@@ -54,6 +54,7 @@ namespace Hangar
         {
             if (mode == Mode) return;
             Initialize(mode);
+            RefreshScrollBars();
             var h = Changed;
             if (h != null) h(null, EventArgs.Empty);
         }
@@ -133,6 +134,46 @@ namespace Hangar
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        // ---------- Kaydırma çubukları ----------
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr hwnd, string subAppName, string subIdList);
+
+        private static readonly System.Collections.Generic.List<WeakReference> ScrollBarOwners = new System.Collections.Generic.List<WeakReference>();
+
+        private static void ApplyScrollTheme(Control c)
+        {
+            try { SetWindowTheme(c.Handle, Mode == ThemeMode.Dark ? "DarkMode_Explorer" : "Explorer", null); c.Invalidate(); } catch { }
+        }
+
+        /// <summary>
+        /// Kaydırma çubuklarını temaya uydurur (Vision'daki gibi; Windows 10 1809+): koyu temada koyu, açık temada açık.
+        /// Tema değişince kendiliğinden güncellenir. Desteklenmiyorsa sessizce geçer.
+        /// </summary>
+        public static void ApplyScrollBars(Control c)
+        {
+            try
+            {
+                lock (ScrollBarOwners) ScrollBarOwners.Add(new WeakReference(c));
+                if (c.IsHandleCreated) ApplyScrollTheme(c);
+                c.HandleCreated += (s, e) => ApplyScrollTheme(c);
+            }
+            catch { }
+        }
+
+        private static void RefreshScrollBars()
+        {
+            lock (ScrollBarOwners)
+            {
+                ScrollBarOwners.RemoveAll(w => { var c = w.Target as Control; return c == null || c.IsDisposed; });
+                foreach (WeakReference w in ScrollBarOwners)
+                {
+                    var c = w.Target as Control;
+                    if (c != null && c.IsHandleCreated) ApplyScrollTheme(c);
+                }
+            }
+        }
 
         /// <summary>
         /// Başlık çubuğunu temaya uydurur (Vision'daki ApplyDarkTitleBar gibi): koyu temada koyu çerçeve (Windows 10 1809+,

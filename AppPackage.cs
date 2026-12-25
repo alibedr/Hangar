@@ -381,6 +381,7 @@ namespace Hangar
             Controls.Add(sub);
 
             var list = new Panel { Location = new Point(Pad, Pad + 80), Size = new Size(w - 2 * Pad, Math.Min(300, Math.Max(1, _apps.Count) * 36 + 8)), AutoScroll = true, BackColor = Theme.Card };
+            Theme.ApplyScrollBars(list);
             int y = 4;
             foreach (AppEntry a in _apps)
             {

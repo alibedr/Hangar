@@ -125,6 +125,7 @@ namespace Hangar
             _side.Width = 340;
             _side.Padding = new Padding(20, 0, 0, 0);
             _side.AutoScroll = true;
+            Theme.ApplyScrollBars(_side);
             _running.Location = new Point(20, 0);
             _running.FrontRequested += (s, e) => ShowResult(_launcher.BringToFront(e.App, e.ProcessId));
             _running.CloseRequested += (s, e) => CloseApp(e.App, e.ProcessId);
@@ -160,6 +161,7 @@ namespace Hangar
 
             _cards.Dock = DockStyle.Fill;
             _cards.AutoScroll = true;
+            Theme.ApplyScrollBars(_cards);   // kaydırma çubuğu temaya uyar (beyaz kalmaz)
             _cards.WrapContents = true;
             _cards.FlowDirection = FlowDirection.LeftToRight;
             _cards.Padding = new Padding(0, 8, 0, 0);
